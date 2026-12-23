@@ -1,0 +1,21 @@
+// What makes the app Kikitori rather than NewTube, applied by its one hook line in
+// smarttubetv/build.gradle. Its own application ID, so both install side by side.
+android {
+    productFlavors {
+        stmobile {
+            applicationId 'de.niposch.kikitori'
+            // NewTube's updater would offer NewTube's own APKs
+            buildConfigField 'boolean', 'IN_APP_UPDATES', 'false'
+        }
+    }
+    // A build type's resources win over the flavor's: the app's name, without touching upstream's file
+    sourceSets {
+        debug.res.srcDir rootProject.file('immersion/app-res')
+        release.res.srcDir rootProject.file('immersion/app-res')
+        benchmark.res.srcDir rootProject.file('immersion/app-res')
+    }
+}
+
+dependencies {
+    implementation project(':immersion')
+}

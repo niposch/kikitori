@@ -1,0 +1,47 @@
+package de.niposch.immersion
+
+import android.content.Context
+
+/** How the translation under a line shows */
+enum class Second { OFF, BLURRED, SHOWN }
+
+/** What the immersion mode is set to; its own file, apart from the app's preferences. */
+class Settings(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("immersion", Context.MODE_PRIVATE)
+
+    var enabled by flag("enabled", true)
+    var autoPause by flag("auto_pause", false)
+    var resume by flag("resume_after_lookup", true)
+    var panelOpen by flag("panel_open", true)
+    /** The transcript beside the video in full screen */
+    var sidePanelOpen by flag("side_panel_open", false)
+    var learning by text("learning", "ja")
+    var translation by text("translation", "en")
+    var textScale: Float
+        get() = prefs.getFloat("text_scale", 1f)
+        set(value) = prefs.edit().putFloat("text_scale", value).apply()
+    var gaps: Gaps
+        get() = Gaps.entries.firstOrNull { it.name == prefs.getString("gaps", null) } ?: Gaps.PLAY
+        set(value) = prefs.edit().putString("gaps", value.name).apply()
+    var second: Second
+        get() = Second.entries.firstOrNull { it.name == prefs.getString("second", null) } ?: Second.BLURRED
+        set(value) = prefs.edit().putString("second", value.name).apply()
+
+    /** How much later than their own time [video]'s lines show */
+    fun offset(video: String) = prefs.getLong("offset_$video", 0)
+    fun setOffset(video: String, ms: Long) = prefs.edit().apply { if (ms == 0L) remove("offset_$video") else putLong("offset_$video", ms) }.apply()
+
+    private fun flag(key: String, default: Boolean) = object : kotlin.properties.ReadWriteProperty<Settings, Boolean> {
+        override fun getValue(thisRef: Settings, property: kotlin.reflect.KProperty<*>) = prefs.getBoolean(key, default)
+        override fun setValue(thisRef: Settings, property: kotlin.reflect.KProperty<*>, value: Boolean) = prefs.edit().putBoolean(key, value).apply()
+    }
+
+    private fun text(key: String, default: String) = object : kotlin.properties.ReadWriteProperty<Settings, String> {
+        override fun getValue(thisRef: Settings, property: kotlin.reflect.KProperty<*>) = prefs.getString(key, null) ?: default
+        override fun setValue(thisRef: Settings, property: kotlin.reflect.KProperty<*>, value: String) = prefs.edit().putString(key, value).apply()
+    }
+
+    companion object {
+        val LANGUAGES = listOf("ja", "en", "de", "es", "fr", "it", "pt", "nl", "pl", "ru", "ko", "zh", "vi", "id", "tr", "ar", "hi", "sv")
+    }
+}

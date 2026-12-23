@@ -1,0 +1,19 @@
+// Everything the immersion fork needs from settings.gradle, applied by its one hook line there.
+include ':immersion'
+
+// Upstream pins the Linux protoc. On Windows, resolve the same version's Windows build instead.
+if (System.getProperty('os.name').toLowerCase().contains('windows')) {
+    gradle.beforeProject { p ->
+        p.configurations.configureEach { c ->
+            if (c.name in ['sabrProtoc', 'sabrProofProtoc']) {
+                c.withDependencies { deps ->
+                    def linux = deps.find { it.name == 'protoc' }
+                    if (linux != null) {
+                        deps.clear()
+                        deps.add(p.dependencies.create("com.google.protobuf:protoc:${linux.version}:windows-x86_64@exe"))
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,132 @@
+package de.niposch.immersion
+
+import org.json.JSONObject
+
+/** One subtitle line and when it's said, in the video's own time. */
+data class Cue(val startMs: Long, val endMs: Long, val text: String)
+
+/** A caption track's lines in order, none overlapping the next. */
+class Track(cues: List<Cue>, val language: String, val automatic: Boolean) {
+    val cues: List<Cue> = cues.sortedBy { it.startMs }.let { sorted ->
+        sorted.mapIndexed { i, cue ->
+            val next = sorted.getOrNull(i + 1)?.startMs ?: Long.MAX_VALUE
+            if (cue.endMs > next) cue.copy(endMs = next) else cue
+        }.filter { it.endMs > it.startMs }
+    }
+
+    /** The last line that has started at [ms], still being said or not; -1 before the first */
+    fun lastStarted(ms: Long): Int {
+        var low = 0
+        var high = cues.size
+        while (low < high) {
+            val middle = (low + high) ushr 1
+            if (cues[middle].startMs <= ms) low = middle + 1 else high = middle
+        }
+        return low - 1
+    }
+
+    /** The line being said at [ms]; -1 between lines */
+    fun at(ms: Long): Int = lastStarted(ms).let { if (it >= 0 && ms < cues[it].endMs) it else -1 }
+
+    /** What this track says during [cue] of another: the lines that share at least half of the shorter one's time */
+    fun during(cue: Cue): String {
+        val from = lastStarted(cue.startMs).coerceAtLeast(0)
+        return cues.asSequence().drop(from).takeWhile { it.startMs < cue.endMs }.filter { other ->
+            val shared = minOf(other.endMs, cue.endMs) - maxOf(other.startMs, cue.startMs)
+            shared * 2 >= minOf(other.endMs - other.startMs, cue.endMs - cue.startMs)
+        }.joinToString("\n") { it.text }
+    }
+}
+
+/** Reads YouTube's json3 captions, the one format that says when each automatically recognised word starts. */
+object Captions {
+    private class Word(val startMs: Long, val text: String, /** starts a line on YouTube's screen */ val first: Boolean, /** when that line ends */ val lineEndMs: Long)
+
+    fun parse(json: String, automatic: Boolean): List<Cue> {
+        val events = JSONObject(json).optJSONArray("events") ?: return emptyList()
+        val words = ArrayList<Word>()
+        val cues = ArrayList<Cue>()
+        for (i in 0 until events.length()) {
+            val event = events.getJSONObject(i)
+            val segments = event.optJSONArray("segs") ?: continue
+            val start = event.optLong("tStartMs")
+            val end = start + event.optLong("dDurationMs")
+            // aAppend: only the line break that scrolls an automatic track
+            if (automatic && event.optInt("aAppend") == 1) continue
+            if (automatic) {
+                var first = true
+                for (s in 0 until segments.length()) {
+                    val segment = segments.getJSONObject(s)
+                    val text = clean(segment.optString("utf8")).replace('\n', ' ')
+                    if (text.isBlank() || NOISE.matches(text.trim())) continue
+                    words += Word(start + segment.optLong("tOffsetMs"), text, first, end)
+                    first = false
+                }
+            } else {
+                val text = unwrap(clean((0 until segments.length()).joinToString("") { segments.getJSONObject(it).optString("utf8") }))
+                if (text.isEmpty()) continue
+                // Two at once (two speakers): one line, or stepping through them would skip one
+                val last = cues.lastOrNull()
+                if (last != null && last.startMs == start) cues[cues.lastIndex] = Cue(start, maxOf(last.endMs, end), last.text + "\n" + text)
+                else cues += Cue(start, end, text)
+            }
+        }
+        return if (automatic) sentences(words) else cues
+    }
+
+    /**
+     * Automatic captions come cut to the screen's width, mid-phrase. These are cut where the speaker
+     * pauses or a sentence ends, and at a line of YouTube's once they're long.
+     */
+    private fun sentences(words: List<Word>): List<Cue> {
+        val cues = ArrayList<Cue>()
+        val text = StringBuilder()
+        var start = 0L
+        fun flush(end: Long) {
+            val line = text.toString().trim()
+            if (line.isNotEmpty()) cues += Cue(start, maxOf(end, start + MIN_LINE_MS), line)
+            text.clear()
+        }
+        words.forEachIndexed { i, word ->
+            if (text.isEmpty()) start = word.startMs
+            text.append(word.text)
+            val next = words.getOrNull(i + 1)
+            if (next == null) return@forEachIndexed flush(minOf(word.lineEndMs, word.startMs + LAST_WORD_MS))
+            val pause = next.startMs - word.startMs > PAUSE_MS
+            val long = next.first && text.length >= if (text.any(::isCjk)) LONG_CJK else LONG_LATIN
+            if (pause) flush(minOf(next.startMs, word.startMs + LAST_WORD_MS))
+            else if (long || text.last { !it.isWhitespace() } in SENTENCE_ENDS) flush(next.startMs)
+        }
+        return cues
+    }
+
+    private fun clean(text: String) = text.filterNot { it in '\u200B'..'\u200F' || it == '\uFEFF' }.replace('\u00A0', ' ').replace("\r", "")
+
+    /**
+     * A line wrapped only to fit the screen as one, so a dictionary sees whole words and sentences:
+     * put together without a space in Japanese or Chinese. Another speaker's line stays its own.
+     */
+    fun unwrap(text: String): String {
+        val lines = text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+        if (lines.isEmpty()) return ""
+        return lines.drop(1).fold(StringBuilder(lines.first())) { all, line ->
+            when {
+                line.first() in SPEAKER_STARTS || all.last() in SENTENCE_ENDS -> all.append('\n')
+                isCjk(all.last()) && isCjk(line.first()) -> {}
+                else -> all.append(' ')
+            }
+            all.append(line)
+        }.toString()
+    }
+
+    fun isCjk(c: Char) = c in '\u3000'..'\u30FF' || c in '\u3400'..'\u9FFF' || c in '\uF900'..'\uFAFF' || c in '\uFF00'..'\uFFEF'
+
+    private val NOISE = Regex("[\\[［(（](音楽|拍手|笑い|笑|Music|Applause|Laughter)[]］)）]", RegexOption.IGNORE_CASE)
+    private const val SENTENCE_ENDS = "。！？!?.…♪"
+    private const val SPEAKER_STARTS = "-－–—（([［「『＞>♪・"
+    private const val PAUSE_MS = 1200L
+    private const val LAST_WORD_MS = 1500L
+    private const val MIN_LINE_MS = 300L
+    private const val LONG_CJK = 30
+    private const val LONG_LATIN = 80
+}

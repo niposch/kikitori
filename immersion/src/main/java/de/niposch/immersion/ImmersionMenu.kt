@@ -1,0 +1,79 @@
+package de.niposch.immersion
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.view.Gravity
+import android.view.View
+import android.widget.ArrayAdapter
+import android.widget.AdapterView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Spinner
+import android.widget.Switch
+import android.widget.TextView
+import java.util.Locale
+
+/** The immersion mode's settings, over the player or the app's own settings. */
+internal object ImmersionMenu {
+    fun show(activity: Activity, settings: Settings, video: String?, onLanguages: () -> Unit = {}, onLook: () -> Unit = {}, onOffset: () -> Unit = {}) {
+        val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(12), dp(24), 0) }
+        fun label(text: Int) = box.addView(TextView(activity).apply { setText(text); textSize = 13f; setPadding(0, box.dp(14), 0, box.dp(2)) })
+        fun switch(text: Int, on: Boolean, set: (Boolean) -> Unit) = box.addView(Switch(activity).apply {
+            setText(text)
+            textSize = 16f
+            isChecked = on
+            minHeight = dp(48)
+            setOnCheckedChangeListener { _, checked -> set(checked) }
+        })
+        fun language(text: Int, now: String, set: (String) -> Unit) {
+            label(text)
+            box.addView(Spinner(activity).apply {
+                adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_dropdown_item, Settings.LANGUAGES.map { Locale(it).displayLanguage })
+                setSelection(Settings.LANGUAGES.indexOf(now).coerceAtLeast(0))
+                minimumHeight = dp(48)
+                onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                    private var chosen = now
+                    override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                        val language = Settings.LANGUAGES[position]
+                        if (language != chosen) { chosen = language; set(language); onLanguages() }
+                    }
+                    override fun onNothingSelected(parent: AdapterView<*>?) {}
+                }
+            })
+        }
+        /** A value with a button on either side */
+        fun stepper(text: Int, steps: List<Pair<String, () -> Unit>>, value: () -> String) {
+            label(text)
+            val shown = TextView(activity).apply { this.text = value(); textSize = 16f; gravity = Gravity.CENTER }
+            box.addView(LinearLayout(activity).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                fun button(name: String, action: () -> Unit) = addView(TextView(activity).apply {
+                    this.text = name
+                    textSize = 16f
+                    gravity = Gravity.CENTER
+                    setTextColor(0xFF3EA6FF.toInt())
+                    setOnClickListener { action(); shown.text = value() }
+                }, LinearLayout.LayoutParams(0, box.dp(48), 1f))
+                steps.take(steps.size / 2).forEach { button(it.first, it.second) }
+                addView(shown, LinearLayout.LayoutParams(0, box.dp(48), 1.4f))
+                steps.drop(steps.size / 2).forEach { button(it.first, it.second) }
+            })
+        }
+
+        switch(R.string.immersion_enabled, settings.enabled) { settings.enabled = it; onLanguages() }
+        language(R.string.immersion_learning, settings.learning) { settings.learning = it }
+        language(R.string.immersion_translation_language, settings.translation) { settings.translation = it }
+        switch(R.string.immersion_resume, settings.resume) { settings.resume = it }
+        fun size(by: Float): () -> Unit = { settings.textScale = (settings.textScale + by).coerceIn(0.7f, 2f); onLook() }
+        stepper(R.string.immersion_text_size, listOf("−" to size(-0.1f), "+" to size(0.1f))) { "%d %%".format(Math.round(settings.textScale * 100)) }
+        if (video != null) {
+            fun move(by: Long): () -> Unit = { settings.setOffset(video, settings.offset(video) + by); onOffset() }
+            stepper(R.string.immersion_timing, listOf("−0.5" to move(-500), "−0.1" to move(-100), "+0.1" to move(100), "+0.5" to move(500))) { "%+.1f s".format(settings.offset(video) / 1000f) }
+        }
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.immersion_title)
+            .setView(ScrollView(activity).apply { addView(box) })
+            .setPositiveButton(R.string.immersion_done, null)
+            .show()
+    }
+}

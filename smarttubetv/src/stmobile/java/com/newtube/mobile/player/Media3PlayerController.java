@@ -256,6 +256,7 @@ public class Media3PlayerController implements Player.Listener {
     // ---------------------------------------------------------------------------------
 
     public void openSabr(MediaItemFormatInfo formatInfo) {
+        de.niposch.immersion.Immersion.open(formatInfo); // IMMERSION
         mReadinessAnswer = null; // not a gated route
         if (SabrSourcePreference.isEnabled(mContext) && SabrFormatAdapter.eligible(formatInfo)) {
             // A preferred SABR source displaced a working DASH route, so its failure is the
@@ -311,6 +312,7 @@ public class Media3PlayerController implements Player.Listener {
     }
 
     public void openDash(MediaItemFormatInfo formatInfo) {
+        de.niposch.immersion.Immersion.open(formatInfo); // IMMERSION
         // Only the opt-in experiment displaces working DASH links. The default-on fallback never
         // reaches this route: it exists for responses that have no links to displace.
         if (SabrSourcePreference.isPreferred(mContext) && SabrFormatAdapter.eligible(formatInfo)) {
@@ -472,6 +474,7 @@ public class Media3PlayerController implements Player.Listener {
      * (VodDelivery), behind the answer's readiness gate like generated DASH.
      */
     public void openHlsVod(MediaItemFormatInfo formatInfo) {
+        de.niposch.immersion.Immersion.open(formatInfo); // IMMERSION
         mReadinessAnswer = formatInfo;
         openMediaSource(mMediaSourceFactory.fromHlsPlaylist(formatInfo.getHlsManifestUrl(),
                 ReadinessGate.forAnswer(formatInfo)), "hls-vod");
@@ -479,6 +482,7 @@ public class Media3PlayerController implements Player.Listener {
 
     /** NEWTUBE(readiness): the answer's progressive formats, behind its readiness gate. */
     public void openProgressive(MediaItemFormatInfo formatInfo) {
+        de.niposch.immersion.Immersion.open(formatInfo); // IMMERSION
         mReadinessAnswer = formatInfo;
         openMediaSource(mMediaSourceFactory.fromUrlList(formatInfo.createUrlList(),
                 ReadinessGate.forAnswer(formatInfo)), "progressive");

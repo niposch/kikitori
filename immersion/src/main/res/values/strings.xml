@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="immersion_title">Immersion</string>
+    <string name="immersion_summary">Subtitles to tap, line by line playback, cards</string>
+    <string name="immersion_enabled">Immersion mode</string>
+    <string name="immersion_previous">Previous line</string>
+    <string name="immersion_replay">Say this line again</string>
+    <string name="immersion_next">Next line</string>
+    <string name="immersion_close">Close the transcript</string>
+    <string name="immersion_open">Transcript</string>
+    <string name="immersion_more">Immersion settings</string>
+    <string name="immersion_auto_pause">Pause after line</string>
+    <string name="immersion_repeat">Repeat line</string>
+    <string name="immersion_gaps">Gaps</string>
+    <string name="immersion_gaps_play">Gaps: play</string>
+    <string name="immersion_gaps_fast">Gaps: fast</string>
+    <string name="immersion_gaps_skip">Gaps: skip</string>
+    <string name="immersion_second_off">Translation: off</string>
+    <string name="immersion_second_blurred">Translation: blurred</string>
+    <string name="immersion_second_shown">Translation: shown</string>
+    <string name="immersion_automatic">Auto-generated %1$s, so expect mistakes</string>
+    <string name="immersion_human">%1$s subtitles</string>
+    <string name="immersion_failed">The subtitles couldn\'t be loaded. Tap to try again.</string>
+    <string name="immersion_loading">Loading subtitles…</string>
+    <string name="immersion_learning">Language you\'re learning</string>
+    <string name="immersion_translation_language">Translation language</string>
+    <string name="immersion_resume">Play on after looking up a word</string>
+    <string name="immersion_text_size">Text size</string>
+    <string name="immersion_timing">Subtitle timing for this video</string>
+    <string name="immersion_done">Done</string>
+    <string name="immersion_no_dictionary">Install Yomitori, or another dictionary app, to look up words</string>
+    <string name="immersion_selected">%1$d lines together: tap a word to look it up in them</string>
+    <string name="immersion_untranslated">YouTube didn’t give a translation</string>
+</resources>

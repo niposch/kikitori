@@ -1,0 +1,23 @@
+apply from: gradle.ext.sharedModulesConstants
+apply plugin: 'com.android.library'
+
+android {
+    namespace = 'de.niposch.immersion'
+    compileSdk = project.ext.compileSdkVersion
+    defaultConfig { minSdk = 24 }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    testOptions.unitTests.includeAndroidResources = true
+    lint { disable 'UnsafeOptInUsageError' }
+}
+
+dependencies {
+    implementation project(':mediaserviceinterfaces')
+    implementation 'androidx.annotation:annotation:' + annotationXVersion
+    implementation 'androidx.recyclerview:recyclerview:' + recyclerviewXVersion
+    implementation 'androidx.media3:media3-exoplayer:' + media3Version
+    testImplementation 'junit:junit:' + junitVersion
+    testImplementation 'org.robolectric:robolectric:' + robolectricVersion
+}

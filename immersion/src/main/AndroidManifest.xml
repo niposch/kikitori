@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- To find Yomitori, or another dictionary app a word can be sent to -->
+    <queries>
+        <intent>
+            <action android:name="de.niposch.yomitori.action.LOOK_UP" />
+            <data android:mimeType="text/plain" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT" />
+            <data android:mimeType="text/plain" />
+        </intent>
+    </queries>
+    <application>
+        <!-- Lends the dictionary app the frame and the sound of the line looked up, one by one -->
+        <provider
+            android:name=".MomentProvider"
+            android:authorities="${applicationId}.immersion.moments"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

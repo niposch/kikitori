@@ -132,6 +132,10 @@ public final class SettingsPages {
                 null, QUALITY).summary(() -> PlayerPages.qualitySummary(context)));
         rows.add(SettingsRow.page(R.drawable.ic_settings_captions, context.getString(R.string.mobile_settings_captions),
                 context.getString(R.string.mobile_settings_captions_summary), CAPTIONS));
+        // IMMERSION
+        rows.add(SettingsRow.action(R.drawable.ic_settings_captions, context.getString(de.niposch.immersion.R.string.immersion_title),
+                () -> context.getString(de.niposch.immersion.R.string.immersion_summary),
+                page -> de.niposch.immersion.Immersion.showSettings(page.requireActivity())));
         rows.add(SettingsRow.page(R.drawable.ic_settings_sponsorblock, context.getString(R.string.content_block_provider),
                 null, SPONSORBLOCK).summary(() -> PlayerPages.sponsorBlockSummary(context)));
         rows.add(SettingsRow.page(R.drawable.ic_settings_dearrow, context.getString(R.string.dearrow_provider),

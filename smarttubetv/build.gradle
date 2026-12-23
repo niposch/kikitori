@@ -494,3 +494,6 @@ tasks.configureEach {
         dependsOn(generateSabrProofProto)
     }
 }
+
+// IMMERSION: this fork's app ID, name and module
+apply from: rootProject.file('immersion/app.gradle')

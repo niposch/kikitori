@@ -1,0 +1,532 @@
+package de.niposch.immersion
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import android.view.Gravity
+import android.view.TextureView
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
+import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo
+import java.util.concurrent.Callable
+import java.io.ByteArrayOutputStream
+import java.util.Locale
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+
+/** The immersion mode of one player screen: its lines, its views, and what playback does at a line's end. */
+internal class ImmersionSession(
+    private val activity: Activity,
+    private val player: ExoPlayer,
+    private val videoArea: ViewGroup,
+    private val watchArea: ViewGroup,
+    private val controls: View,
+    private val stockSubtitles: View?,
+    /** A finger on the video has it at 2×, the app's own doing */
+    private val holdsSpeed: Callable<Boolean>,
+) {
+    val settings = Settings(activity)
+    var track: Track? = null
+        private set
+    private var second: Track? = null
+    private var video: MediaItemFormatInfo? = null
+    private var follower = LineFollower(emptyList())
+    var repeating = false
+        private set
+
+    private val main = Handler(Looper.getMainLooper())
+    private val worker = Executors.newCachedThreadPool()
+    private var generation = 0
+    private var offset = 0L
+    private var held = -1 // the line paused after, which stays on screen
+    private var resumed = true
+    private var normalSpeed: Float? = null
+    private var selected: IntRange? = null
+    private var lookedUpWhilePlaying = false
+    private var away = false // in the dictionary, to play on when back
+    private var catchUp: CatchUp? = null
+
+    private val screen = activity.findViewById<ViewGroup>(android.R.id.content)
+    private val overlay = SubtitleOverlay(activity, this)
+    /** The transcript under the video in portrait, and beside it in full screen */
+    private val below = TranscriptPanel(activity, this, dark = false) { openPanel(false) }
+    private val beside = TranscriptPanel(activity, this, dark = true) { toggleSidePanel() }
+    private val panels = listOf(below, beside)
+    private val opener = Chip(activity, 0xFFFFFFFF.toInt(), 0xFF3EA6FF.toInt()).apply {
+        setText(R.string.immersion_open)
+        on(true)
+        (background as android.graphics.drawable.GradientDrawable).setColor(0xE0202020.toInt())
+        setOnClickListener { openPanel(true) }
+    }
+    /** Over the video while a line is heard out for its card */
+    private val still = ImageView(activity).apply { visibility = View.GONE; setBackgroundColor(0xFF000000.toInt()) }
+
+    private val tick = object : Runnable {
+        override fun run() {
+            follow()
+            main.postDelayed(this, if (player.isPlaying) 40 else 200)
+        }
+    }
+
+    private val listener = object : Player.Listener {
+        override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+            if (reason != Player.DISCONTINUITY_REASON_SEEK || catchUp != null) return
+            held = -1
+            follower.reset()
+        }
+        override fun onPlayWhenReadyChanged(play: Boolean, reason: Int) { if (play) held = -1 }
+    }
+
+    init {
+        videoArea.addView(still, FrameLayout.LayoutParams(-1, -1).apply { gravity = Gravity.CENTER })
+        videoArea.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        watchArea.addView(below, FrameLayout.LayoutParams(-1, -1))
+        watchArea.addView(opener, FrameLayout.LayoutParams(-2, overlay.dp(40), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, overlay.dp(16), overlay.dp(24)) })
+        // Over the whole screen rather than in the video's box, whose swipes would take the list's
+        screen.addView(beside, FrameLayout.LayoutParams(0, -1, Gravity.END))
+        player.addListener(listener)
+        place()
+        main.post(tick)
+    }
+
+    fun close() {
+        generation++
+        endCatchUp(cancelled = true)
+        slowDown()
+        main.removeCallbacksAndMessages(null)
+        player.removeListener(listener)
+        stockSubtitles?.alpha = 1f
+        for (view in listOf(still, overlay)) videoArea.removeView(view)
+        for (view in listOf(below, opener)) watchArea.removeView(view)
+        screen.removeView(beside)
+        videoArea.setPadding(0, 0, 0, 0)
+        worker.shutdown()
+    }
+
+    // ---- The lines ----
+
+    fun open(info: MediaItemFormatInfo) {
+        // The same video opened again after a hiccup keeps its lines
+        if (info.videoId == video?.videoId && track != null) return
+        video = info
+        load()
+    }
+
+    fun retry() { if (track == null) load() }
+
+    private fun load() {
+        val info = video ?: return
+        val now = ++generation
+        track = null
+        second = null
+        untranslated = false
+        selected = null
+        held = -1
+        repeating = false
+        offset = settings.offset(info.videoId.orEmpty())
+        follower = LineFollower(emptyList())
+        Immersion.sink?.memory?.clear()
+        val source = if (settings.enabled && !info.isLive) CaptionLoader.pick(info.subtitles, settings.learning) else null
+        Log.d(TAG, "video ${info.videoId}: ${info.subtitles?.size ?: 0} caption tracks, ${settings.learning}: ${source?.let { if (it.automatic) "automatic" else "by people" } ?: "none"}")
+        panels.forEach { it.showTrack(activity.getString(R.string.immersion_loading)) }
+        available = source != null
+        place()
+        if (source == null) return
+        worker.execute {
+            val began = SystemClock.uptimeMillis()
+            val loaded = runCatching { CaptionLoader.load(source) }.onFailure { Log.w(TAG, "Captions failed", it) }
+            main.post { if (now == generation) loaded(loaded.getOrNull()?.takeIf { it.cues.isNotEmpty() }) }
+            Log.d(TAG, "captions took ${SystemClock.uptimeMillis() - began} ms")
+            val other = CaptionLoader.pickTranslation(info.subtitles, source, settings.translation) ?: return@execute
+            val translated = runCatching { CaptionLoader.load(other) }.onFailure { Log.w(TAG, "Translation failed", it) }.getOrNull()
+            main.post {
+                if (now != generation) return@post
+                second = translated
+                untranslated = translated == null
+                if (track != null) panels.forEach { it.say(description()) }
+                panels.forEach { it.showLines() }
+                overlay.show(shownLine(), controlsShown(), again = true)
+            }
+        }
+    }
+
+    private var available = false
+    private var untranslated = false // YouTube refused its translation
+
+    /** What's above the lines: whether people wrote them, or how many are held together */
+    private fun description(): String {
+        selected?.let { return activity.getString(R.string.immersion_selected, it.last - it.first + 1) }
+        val track = track ?: return ""
+        val about = activity.getString(if (track.automatic) R.string.immersion_automatic else R.string.immersion_human, Locale(track.language).displayLanguage)
+        return if (untranslated) about + " · " + activity.getString(R.string.immersion_untranslated) else about
+    }
+
+    private fun loaded(track: Track?) {
+        this.track = track
+        if (track == null) {
+            panels.forEach { it.say(activity.getString(R.string.immersion_failed)) }
+            return place()
+        }
+        Log.d(TAG, "${track.cues.size} lines, longest gap after " + track.cues.zipWithNext().maxByOrNull { (a, b) -> b.startMs - a.endMs }?.let { (a, b) -> "${a.endMs} until ${b.startMs}" })
+        follower = LineFollower(track.cues)
+        setModes()
+        panels.forEach { it.showTrack(description()) }
+        place()
+    }
+
+    fun translationOf(cue: Cue) = second?.during(cue).orEmpty()
+
+    /** Where in the video a line's time is */
+    fun videoTime(lineMs: Long) = lineMs + offset
+
+    private fun lineTime() = player.currentPosition - offset
+
+    private fun shownLine(): Int = if (held >= 0) held else track?.at(lineTime()) ?: -1
+
+    // ---- Playback ----
+
+    private fun follow() {
+        catchUp?.let { return it.step() }
+        val track = track ?: return
+        if (!resumed) return slowDown()
+        if (player.isPlaying) {
+            val now = lineTime()
+            when (val action = follower.step(now).also { if (it != LineFollower.Action.None) Log.d(TAG, "at $now: $it") }) {
+                is LineFollower.Action.Pause -> { player.pause(); held = action.index }
+                is LineFollower.Action.Seek -> seek(action.ms + offset)
+                LineFollower.Action.None -> {}
+            }
+            if (follower.hurrying) speedUp() else slowDown()
+        }
+        panels.forEach { it.showCurrent(if (held >= 0) held else track.lastStarted(lineTime())) }
+        overlay.show(shownLine(), controlsShown())
+    }
+
+    private fun controlsShown() = controls.isShown && controls.alpha > 0.5f
+
+    private fun speedUp() {
+        val now = player.playbackParameters.speed
+        if (holdsSpeed.call() || normalSpeed != null && now == HURRY_SPEED) return
+        // The app may set its own meanwhile, as it does whenever the video buffers: that's the normal one then
+        normalSpeed = now
+        Log.d(TAG, "at ${lineTime()}: fast")
+        player.setPlaybackSpeed(HURRY_SPEED)
+    }
+
+    private fun slowDown() {
+        val normal = normalSpeed ?: return
+        if (holdsSpeed.call()) return
+        if (player.playbackParameters.speed == HURRY_SPEED) player.setPlaybackSpeed(normal)
+        Log.d(TAG, "at ${lineTime()}: normal speed")
+        normalSpeed = null
+    }
+
+    /** To exactly there: the player's own seeks go to the nearest key frame, which may be another line */
+    private fun seek(ms: Long) {
+        val parameters = player.seekParameters
+        player.setSeekParameters(SeekParameters.EXACT)
+        player.seekTo(ms.coerceAtLeast(0))
+        player.setSeekParameters(parameters)
+    }
+
+    fun play(index: Int) {
+        val cue = track?.cues?.getOrNull(index) ?: return
+        Log.d(TAG, "at ${lineTime()}: to line $index, ${cue.startMs}")
+        seek(cue.startMs + offset)
+        player.play()
+        panels.forEach { it.nowFollow() }
+    }
+
+    /** The line [by] lines from the one being said, or last said; the first one's start before it */
+    fun stepLine(by: Int) {
+        val track = track ?: return
+        val now = if (held >= 0) held else track.lastStarted(lineTime())
+        play((now + by).coerceIn(0, track.cues.size - 1))
+    }
+
+    private fun setModes() {
+        follower.autoPause = settings.autoPause
+        follower.repeat = repeating
+        follower.gaps = settings.gaps
+        follower.reset()
+        panels.forEach { it.showModes() }
+    }
+
+    fun toggleAutoPause() { settings.autoPause = !settings.autoPause; setModes() }
+    fun toggleRepeat() { repeating = !repeating; setModes() }
+    fun nextGaps() { settings.gaps = Gaps.entries[(settings.gaps.ordinal + 1) % Gaps.entries.size]; setModes() }
+    fun nextSecond() {
+        settings.second = Second.entries[(settings.second.ordinal + 1) % Second.entries.size]
+        panels.forEach { it.showModes() }
+        overlay.show(shownLine(), controlsShown(), again = true)
+    }
+
+    // ---- Views ----
+
+    fun openPanel(open: Boolean) {
+        settings.panelOpen = open
+        place()
+    }
+
+    val fullScreen get() = activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    fun toggleSidePanel() {
+        settings.sidePanelOpen = !settings.sidePanelOpen
+        place()
+    }
+
+    /** The side panel [shown], and the video with its controls in what's left of the screen */
+    private fun placeBeside(shown: Boolean) {
+        beside.visibility = if (shown) View.VISIBLE else View.GONE
+        var width = 0
+        if (shown) {
+            // A camera in that edge of the screen gets its room besides
+            val cutout = if (Build.VERSION.SDK_INT >= 28) activity.window.decorView.rootWindowInsets?.displayCutout?.safeInsetRight ?: 0 else 0
+            val whole = activity.resources.displayMetrics.widthPixels
+            width = (whole * SIDE_SHARE).toInt().coerceIn(minOf(beside.dp(280), whole / 2), maxOf(beside.dp(420), whole / 2)) + cutout
+            beside.setPadding(0, 0, cutout, 0)
+            if (beside.layoutParams.width != width) beside.layoutParams = beside.layoutParams.apply { this.width = width }
+        }
+        if (videoArea.paddingRight != width) videoArea.setPadding(0, 0, width, 0)
+    }
+
+    /** What shows where: the transcript under the video in portrait, else the line over it */
+    fun place() {
+        val small = activity.isInPictureInPictureMode
+        val shownBefore = panels.filter { it.visibility == View.VISIBLE }
+        val portrait = !fullScreen
+        val panelShown = available && portrait && settings.panelOpen && !small
+        placeBeside(available && fullScreen && settings.sidePanelOpen && !small)
+        below.visibility = if (panelShown) View.VISIBLE else View.GONE
+        opener.visibility = if (available && portrait && !settings.panelOpen && !small) View.VISIBLE else View.GONE
+        overlay.visibility = if (track != null && !panelShown && !small) View.VISIBLE else View.GONE
+        // A hidden list can't scroll: once it has its size, to the line being said
+        for (panel in panels - shownBefore) if (panel.visibility == View.VISIBLE) panel.post { panel.nowFollow() }
+        // The app's own subtitles only where these aren't; its visibility is the app's to set
+        stockSubtitles?.alpha = if (track != null && !small) 0f else 1f
+        overlay.post { overlay.show(shownLine(), controlsShown(), again = true) }
+    }
+
+    fun resumed() {
+        resumed = true
+        endCatchUp(cancelled = true)
+        if (away) {
+            away = false
+            selected?.let { toggleSelected(it.first) } // looked up in: done with
+            if (lookedUpWhilePlaying && settings.resume) player.play()
+        }
+        place()
+    }
+
+    fun paused() {
+        resumed = false
+        // The dictionary is in front now: the rest of the line can be heard out unseen
+        catchUp?.start()
+    }
+
+    // ---- Looking words up ----
+
+    fun isSelected(index: Int) = selected?.contains(index) == true
+
+    /** Lines held together count as one, for a sentence that goes over several */
+    fun toggleSelected(index: Int) {
+        val now = selected
+        selected = when {
+            now == null -> index..index
+            index in now -> null
+            else -> minOf(now.first, index)..maxOf(now.last, index)
+        }
+        panels.forEach { it.say(description()) }
+        panels.forEach { it.showLines() }
+    }
+
+    fun lookUp(index: Int, character: Int, view: CueTextView) {
+        val track = track ?: return
+        val info = video ?: return
+        val range = selected?.takeIf { index in it } ?: index..index
+        val cues = track.cues.subList(range.first, range.last + 1)
+        // Joined as one text; where the characters are is known only for the line tapped alone
+        val alone = cues.size == 1
+        var text = ""
+        var at = character
+        cues.forEachIndexed { i, cue ->
+            if (text.isNotEmpty() && !(Captions.isCjk(text.last()) && Captions.isCjk(cue.text.first()))) text += " "
+            if (range.first + i == index) at = text.length + character
+            text += cue.text
+        }
+        lookedUpWhilePlaying = player.playWhenReady
+        player.pause()
+        away = true
+        val start = cues.first().startMs + offset
+        val end = cues.last().endMs + offset
+        val frame = frame()
+        val yomitori = Lookup.yomitori(activity) != null
+        // A line picked from the list isn't what's on screen: its own picture is taken on the way
+        val elsewhere = player.currentPosition !in start - NEARBY_MS..end + NEARBY_MS
+        val picture = CompletableFutureCompat()
+        val short = end - start <= MAX_CLIP_MS
+        val audio = if (yomitori && short) lineAudio(start - PAD_MS, end + PAD_MS, frame, picture.takeIf { elsewhere }) else null
+        if (catchUp == null || !elsewhere) send(picture, frame)
+        val moment = Moment(
+            text, at, track.language, info.title,
+            "https://www.youtube.com/watch?v=${info.videoId}&t=${start.coerceAtLeast(0) / 1000}s",
+            TranscriptPanel.clock(start),
+            view.screenBounds(), view.characterBounds().takeIf { alone },
+            picture.future.takeIf { frame != null }, audio,
+        )
+        if (!Lookup.send(activity, moment)) {
+            away = false
+            endCatchUp(cancelled = true)
+            Toast.makeText(activity, R.string.immersion_no_dictionary, Toast.LENGTH_LONG).show()
+            if (lookedUpWhilePlaying) player.play()
+        }
+    }
+
+    private fun send(picture: CompletableFutureCompat, frame: Bitmap?) {
+        runCatching { worker.execute { picture.complete(frame?.let(::jpeg)) } }.onFailure { picture.complete(null) }
+    }
+
+    /** The picture on screen, without the subtitles or buttons over it */
+    private fun frame(): Bitmap? {
+        val texture = find(videoArea) ?: return null
+        if (!texture.isAvailable || texture.width == 0) return null
+        val size = player.videoSize
+        val ratio = if (size.width > 0 && size.height > 0) size.width * size.pixelWidthHeightRatio / size.height else texture.width.toFloat() / texture.height
+        val width = minOf(MAX_FRAME, maxOf(size.width, texture.width))
+        return runCatching { texture.getBitmap(width, (width / ratio).toInt()) }.getOrNull()
+    }
+
+    private fun find(view: View): TextureView? = when (view) {
+        is TextureView -> view
+        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it)) }
+        else -> null
+    }
+
+    private fun jpeg(frame: Bitmap): ByteArray = ByteArrayOutputStream().also { frame.compress(Bitmap.CompressFormat.JPEG, 88, it) }.toByteArray()
+
+    /** The sound from [start] to [end] of the video: from memory if it was all heard, else once the rest was; and [picture], if there's to be one from there */
+    private fun lineAudio(start: Long, end: Long, frame: Bitmap?, picture: CompletableFutureCompat?): Future<ByteArray?>? {
+        // Asked anew each time: before the video first plays there's no output yet
+        fun clip() = Immersion.sink?.memory?.clip(RENDERER_START_US + start * 1000, RENDERER_START_US + end * 1000)
+        val clip = clip()
+        if (picture == null && clip != null && clip.heard >= ENOUGH) return worker.submit<ByteArray?> { encoded(clip) }
+        val result = CompletableFutureCompat()
+        catchUp = CatchUp(start, end, frame, picture) { heard ->
+            val got = clip()
+            Log.d(TAG, "line audio: ${got?.heard ?: 0f} heard, whole: $heard")
+            if (got == null || got.heard < SOME) result.complete(null) else runCatching { worker.execute { result.complete(encoded(got)) } }.onFailure { result.complete(null) }
+        }
+        return result.future
+    }
+
+    private fun encoded(clip: Clip): ByteArray? = runCatching { ClipEncoder.m4a(clip, activity.cacheDir) }.onFailure { Log.w(TAG, "Audio failed", it) }.getOrNull()
+
+    /**
+     * Plays the stretch of a line that wasn't heard yet, silently and behind a still of the video,
+     * while the dictionary is in front; then goes back to where the video was. Sound is kept before
+     * it's sped up or silenced, so the clip is as in the video.
+     */
+    private inner class CatchUp(private val start: Long, private val end: Long, private val frame: Bitmap?, private var picture: CompletableFutureCompat?, private val done: (Boolean) -> Unit) {
+        private val back = player.currentPosition
+        private val volume = player.volume
+        private val speed = player.playbackParameters.speed
+        private var until = 0L
+        private var latest = 0L
+        private var stepped = 0L
+        private var started = false
+
+        fun start() {
+            if (started) return
+            started = true
+            Log.d(TAG, "catch-up starts")
+            stepped = SystemClock.uptimeMillis()
+            until = stepped + (end - start) + CATCH_UP_EXTRA_MS
+            latest = stepped + CATCH_UP_LATEST_MS
+            if (frame != null) {
+                still.setImageBitmap(frame)
+                still.visibility = View.VISIBLE
+            }
+            player.volume = 0f
+            player.setPlaybackSpeed(CATCH_UP_SPEED)
+            seek(start)
+            player.play()
+        }
+
+        fun step() {
+            if (!started) return
+            if (player.currentPosition >= start + (end - start) / 3) picture?.let { send(it, frame()); picture = null }
+            // What's heard is what was handed to the output, a little ahead of what plays
+            if (player.currentPosition >= end || player.playbackState == Player.STATE_ENDED) return end(true)
+            // Waiting for the video to load has its own, longer limit
+            val now = SystemClock.uptimeMillis()
+            if (!player.isPlaying) until += now - stepped
+            stepped = now
+            if (now > until || now > latest || !player.playWhenReady) end(false)
+        }
+
+        fun end(whole: Boolean) {
+            Log.d(TAG, "catch-up ends: whole $whole, started $started, at ${player.currentPosition} of $start-$end, plays ${player.playWhenReady}, state ${player.playbackState}, resumed $resumed, time left ${until - SystemClock.uptimeMillis()}")
+            catchUp = null
+            picture?.let { send(it, frame) }
+            if (started) {
+                player.pause()
+                player.setPlaybackSpeed(speed)
+                player.volume = volume
+                seek(back)
+                main.postDelayed({ still.visibility = View.GONE; still.setImageBitmap(null) }, 350)
+            }
+            done(whole)
+        }
+    }
+
+    private fun endCatchUp(cancelled: Boolean) { catchUp?.end(!cancelled) }
+
+    // ---- Settings ----
+
+    fun showMenu() = ImmersionMenu.show(activity, settings, video?.videoId, onLanguages = ::load, onLook = {
+        panels.forEach { it.showModes() }
+        place()
+    }, onOffset = {
+        offset = settings.offset(video?.videoId.orEmpty())
+        follower.reset()
+        panels.forEach { it.showLines() }
+    })
+
+    companion object {
+        const val TAG = "Immersion"
+        private const val SIDE_SHARE = 0.36f
+        private const val HURRY_SPEED = 2f
+        private const val CATCH_UP_SPEED = 2f
+        private const val CATCH_UP_EXTRA_MS = 3_000L
+        private const val CATCH_UP_LATEST_MS = 20_000L
+        private const val PAD_MS = 250L
+        private const val MAX_CLIP_MS = 30_000L
+        private const val NEARBY_MS = 1_000L
+        private const val MAX_FRAME = 1280
+        private const val ENOUGH = 0.97f
+        private const val SOME = 0.3f
+        /** Where the video starts in the player's own clock: ExoPlayer gives its first item this, and the app only ever has one */
+        private const val RENDERER_START_US = 1_000_000_000_000L
+    }
+}
+
+/** A future somebody else completes */
+internal class CompletableFutureCompat {
+    val future = CompletableFuture<ByteArray?>()
+    fun complete(bytes: ByteArray?) { future.complete(bytes) }
+}

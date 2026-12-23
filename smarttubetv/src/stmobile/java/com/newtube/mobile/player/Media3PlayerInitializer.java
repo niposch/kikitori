@@ -480,6 +480,12 @@ public class Media3PlayerInitializer {
 
         private static int sDebugDecoderFailuresLeft = 4;
 
+        @Override // IMMERSION
+        protected androidx.media3.exoplayer.audio.AudioSink buildAudioSink(Context context, boolean floatOutput,
+                boolean audioOutputPlaybackParams) {
+            return de.niposch.immersion.Immersion.tap(super.buildAudioSink(context, floatOutput, audioOutputPlaybackParams));
+        }
+
         @Override
         protected void buildAudioRenderers(Context context, int extensionRendererMode,
                 androidx.media3.exoplayer.mediacodec.MediaCodecSelector mediaCodecSelector,

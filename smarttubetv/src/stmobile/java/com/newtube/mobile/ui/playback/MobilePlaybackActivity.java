@@ -1354,6 +1354,10 @@ public class MobilePlaybackActivity extends MobileActivity
         // Registered AFTER setPlayer() so our (styled) SubtitleManager is the last TextOutput and
         // wins over PlayerView's default component that would otherwise render with embedded styles.
         createSubtitleManager();
+        // IMMERSION
+        de.niposch.immersion.Immersion.attach(this, mPlayer, mVideoArea,
+                findViewById(R.id.mobile_watch_area), mControlsRoot, mPlayerView.getSubtitleView(),
+                mExoPlayerController::isHoldSpeedOn);
 
         mPresenter.onEngineInitialized(); // VideoLoaderController picks up the pending video here
 
@@ -1380,6 +1384,7 @@ public class MobilePlaybackActivity extends MobileActivity
             return;
         }
 
+        de.niposch.immersion.Immersion.detach(this); // IMMERSION
         stopProgressUpdates();
         mPlayer.removeListener(mUiPlayerListener);
 
