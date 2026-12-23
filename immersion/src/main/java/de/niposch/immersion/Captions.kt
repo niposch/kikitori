@@ -56,7 +56,7 @@ object Captions {
     fun parse(json: String, automatic: Boolean): List<Cue> {
         val events = JSONObject(json).optJSONArray("events") ?: return emptyList()
         val words = ArrayList<Word>()
-        val cues = ArrayList<Cue>()
+        val shown = ArrayList<Shown>()
         for (i in 0 until events.length()) {
             val event = events.getJSONObject(i)
             val segments = event.optJSONArray("segs") ?: continue
@@ -74,15 +74,43 @@ object Captions {
                     first = false
                 }
             } else {
-                val text = unwrap(clean((0 until segments.length()).joinToString("") { segments.getJSONObject(it).optString("utf8") }))
-                if (text.isEmpty()) continue
-                // Two at once (two speakers): one line, or stepping through them would skip one
-                val last = cues.lastOrNull()
-                if (last != null && last.startMs == start) cues[cues.lastIndex] = Cue(start, maxOf(last.endMs, end), last.text + "\n" + text)
-                else cues += Cue(start, end, text)
+                val lines = clean((0 until segments.length()).joinToString("") { segments.getJSONObject(it).optString("utf8") }).split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+                if (lines.isNotEmpty()) shown += Shown(start, end, lines)
             }
         }
-        return if (automatic) sentences(words) else cues
+        return if (automatic) sentences(words) else written(shown)
+    }
+
+    /** What's on the screen at once, line by line as it's written there */
+    private class Shown(val startMs: Long, val endMs: Long, val lines: List<String>) {
+        /** Its lines that weren't there directly [before]: all of them if it's simply the same again, as that was said twice */
+        fun since(before: Shown?): List<String> {
+            if (before == null || kotlin.math.abs(startMs - before.endMs) > DIRECTLY_MS || lines == before.lines) return lines
+            return lines.toMutableList().apply { before.lines.forEach(::remove) }
+        }
+    }
+
+    /**
+     * Subtitles by people. When two speak across each other, some tracks have a line stay as the other's
+     * comes and goes, so it's in several in a row: here it's only in the first. Only in a track that
+     * does so often, as two sentences may also begin with the same words and be wrapped after them.
+     */
+    private fun written(shown: List<Shown>): List<Cue> {
+        val new = shown.mapIndexed { i, now -> now.since(shown.getOrNull(i - 1)) }
+        val linesStay = shown.indices.count { new[it].size < shown[it].lines.size } * OFTEN >= shown.size
+        val cues = ArrayList<Cue>()
+        shown.forEachIndexed { i, now ->
+            val text = unwrap((if (linesStay) new[i] else now.lines).joinToString("\n"))
+            val last = cues.lastOrNull()
+            when {
+                // The other speaker is done, and this one still isn't
+                text.isEmpty() -> if (last != null) cues[cues.lastIndex] = last.copy(endMs = maxOf(last.endMs, now.endMs))
+                // Two at once (two speakers): one line, or stepping through them would skip one
+                last != null && last.startMs == now.startMs -> cues[cues.lastIndex] = Cue(now.startMs, maxOf(last.endMs, now.endMs), last.text + "\n" + text)
+                else -> cues += Cue(now.startMs, now.endMs, text)
+            }
+        }
+        return cues
     }
 
     /**
@@ -135,6 +163,8 @@ object Captions {
     private val NOISE = Regex("[\\[［(（](音楽|拍手|笑い|笑|Music|Applause|Laughter)[]］)）]", RegexOption.IGNORE_CASE)
     private const val SENTENCE_ENDS = "。！？!?.…♪"
     private const val SPEAKER_STARTS = "-－–—（([［「『＞>♪・"
+    private const val DIRECTLY_MS = 50L
+    private const val OFTEN = 10 // one in so many
     private const val PAUSE_MS = 1200L
     private const val LAST_WORD_MS = 1500L
     private const val MIN_LINE_MS = 300L

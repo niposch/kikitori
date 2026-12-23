@@ -25,6 +25,29 @@ class CaptionsTest {
         assertEquals(listOf(Cue(0, 1500, "はい\nいいえ")), cues)
     }
 
+    @Test fun `a line that stays while another speaker's come and go is there once`() {
+        val cues = Captions.parse(json(
+            event(0, 2000, 0L to "はい"),
+            event(2000, 2000, 0L to "はい\\nはい"), // the other says it too
+            event(4000, 3000, 0L to "ここら辺めっちゃ良くない？"),
+            event(7000, 2000, 0L to "ここ、確かに\\nここら辺めっちゃ良くない？"),
+            event(9000, 3000, 0L to "結構綺麗だしね\\nここら辺めっちゃ良くない？"),
+            event(12_000, 1000, 0L to "ここら辺めっちゃ良くない？"),
+            event(13_000, 1000, 0L to "うん"),
+            event(14_000, 1000, 0L to "うん"),
+        ), false)
+        assertEquals(listOf(
+            Cue(0, 2000, "はい"), Cue(2000, 4000, "はい"), Cue(4000, 7000, "ここら辺めっちゃ良くない？"), Cue(7000, 9000, "ここ、確かに"),
+            Cue(9000, 13_000, "結構綺麗だしね"), Cue(13_000, 14_000, "うん"), Cue(14_000, 15_000, "うん"),
+        ), cues)
+    }
+
+    @Test fun `two sentences may begin the same`() {
+        val others = Array(12) { event(10_000L + it * 1000, 1000, 0L to "line $it") }
+        val cues = Captions.parse(json(event(0, 1000, 0L to "昨日は\\n雨でした"), event(1000, 1000, 0L to "昨日は\\n寒かった"), *others), false)
+        assertEquals(listOf("昨日は雨でした", "昨日は寒かった"), cues.take(2).map { it.text })
+    }
+
     @Test fun `automatic lines are cut at pauses and sentence ends, not at the screen's width`() {
         val cues = Captions.parse(json(
             """{"tStartMs":0,"dDurationMs":9999,"id":1}""",
