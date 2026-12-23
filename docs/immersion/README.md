@@ -18,6 +18,12 @@ NewTube for learning a language from videos, and the sister app of Yomitori, the
 
 **Studying.** At the transcript's foot are the player's buttons, and on either side of them one that switches through what comes after a line (play on, pause, repeat it) and one for the translation (blurred until tapped, shown, off). ⋯, or the bird held, has both too, and the rest: the languages, whether the time between lines is played, fast (2×) or skipped, the text size and the timing of this video's lines.
 
+**Before a video** (an experiment). A third tab, *Get ready*, is there when Yomitori can say what words and grammar are in the lines. Opening it pauses the video and shows up to six words that may be new and two constructions, each with a line to hear.
+- Which words: not those with studied cards in Anki, nor, without a card, the most common ones (1,500, or 500 if there's Anki to go by). Of the rest, those said most in this video, then the more common ones. The numbers are in `GetReady`.
+- ✓ says it's known: it goes, also before other videos, and the next one takes its place.
+- *Watch*, or another tab, goes back to where the video was; to its start, if it had only just begun.
+- Nothing is looked for until the tab is opened.
+
 **Each button once.** While the transcript is open, previous, play and next are at its foot and not on the video too. While there are lines, CC is gone, as it would only show the same ones.
 
 **Cards.** With Yomitori, a lookup takes along the frame, the line's sound and a link to the moment. If the sound hasn't played yet, the app plays that line muted behind a still picture while the dictionary is in front, then goes back. Any other dictionary app gets the word (Android's *process text*).
@@ -108,6 +114,7 @@ After a breaking change, keep sending the old version too for a while (`OLDEST` 
 | `AudioTap` | The last sound played, and a line of it as an M4A |
 | `TranscriptPanel`, `WatchTabs`, `SubtitleOverlay`, `CueTextView` | The transcript, the tabs above it, the line over the video, a line whose characters can be tapped |
 | `PlayerButtons` | The bird, and what becomes of the player's own buttons, which it finds by name |
+| `GetReady`, `ReadyPanel` | Which words and constructions to show before a video, and the tab with them |
 | `Lookup` | The intent to Yomitori (its `docs/lookup-intent.md`) and the provider for the files |
 | `Yomitori` | The Yomitori installed, and whether it and this app understand each other |
 | `FirstStartActivity` | The first start's two steps |

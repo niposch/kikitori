@@ -72,7 +72,8 @@ internal class ImmersionSession(
     /** The transcript under the video, on a tab next to the app's page, and beside it in full screen */
     private var below = TranscriptPanel(activity, this, dark = false)
     private var tabs = WatchTabs(activity, onPick = ::pickTab, onMore = ::showMenu)
-    private var linesPicked = true
+    private var ready = ReadyPanel(activity, this)
+    private var picked = Tab.LINES
     private val beside = TranscriptPanel(activity, this, dark = true) { toggleSidePanel() }
     private val panels get() = listOf(below, beside)
     private val buttons = PlayerButtons(controls, this)
@@ -91,10 +92,18 @@ internal class ImmersionSession(
     private val listener = object : Player.Listener {
         override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
             if (reason != Player.DISCONTINUITY_REASON_SEEK || catchUp != null) return
+            if (!seeking) { // moved by hand: that's where to go on
+                before = null
+                momentEnd = null
+            }
             held = -1
             follower.reset()
         }
-        override fun onPlayWhenReadyChanged(play: Boolean, reason: Int) { if (play) held = -1; showPlaying() }
+        override fun onPlayWhenReadyChanged(play: Boolean, reason: Int) {
+            if (play) held = -1
+            if (play && momentEnd == null && catchUp == null) before = null // played by hand: it goes on from there
+            showPlaying()
+        }
         override fun onPlaybackStateChanged(state: Int) = showPlaying()
     }
 
@@ -119,6 +128,8 @@ internal class ImmersionSession(
     private fun addUnderVideo() {
         below.visibility = View.GONE
         watchArea.addView(below, FrameLayout.LayoutParams(-1, -1))
+        ready.shown(false)
+        watchArea.addView(ready, FrameLayout.LayoutParams(-1, -1))
         // In the room that place() keeps free above the page
         watchArea.addView(tabs, FrameLayout.LayoutParams(-1, tabs.dp(TABS_DP)).apply { topMargin = -tabs.dp(TABS_DP) })
     }
@@ -126,12 +137,14 @@ internal class ImmersionSession(
     /** Between light and dark: what's under the video goes at once, and comes back in the new colours when the app's page has them */
     fun recolour() {
         val said = below.said
-        for (view in listOf(below, tabs)) watchArea.removeView(view)
+        for (view in listOf(below, ready, tabs)) watchArea.removeView(view)
+        ready = ReadyPanel(activity, this)
         below = TranscriptPanel(activity, this, dark = false).apply { showTrack(said) }
         tabs = WatchTabs(activity, onPick = ::pickTab, onMore = ::showMenu)
         main.post {
             addUnderVideo()
             showPlaying()
+            showReady()
             place()
         }
     }
@@ -147,7 +160,7 @@ internal class ImmersionSession(
         buttons.remove()
         for (view in listOf(still, overlay)) videoArea.removeView(view)
         videoArea.removeOnLayoutChangeListener(resized)
-        for (view in listOf(below, tabs)) watchArea.removeView(view)
+        for (view in listOf(below, ready, tabs)) watchArea.removeView(view)
         watchArea.setPadding(0, 0, 0, 0)
         letSleep()
         screen.removeView(beside)
@@ -160,7 +173,7 @@ internal class ImmersionSession(
     fun open(info: MediaItemFormatInfo) {
         // The same video opened again after a hiccup keeps its lines
         if (info.videoId == video?.videoId && track != null) return
-        if (info.videoId != video?.videoId) linesPicked = true
+        if (info.videoId != video?.videoId) picked = Tab.LINES
         video = info
         load()
     }
@@ -186,6 +199,7 @@ internal class ImmersionSession(
         selected = null
         held = -1
         repeating = false
+        forgetReady()
         offset = settings.offset(info.videoId.orEmpty())
         follower = LineFollower(emptyList())
         Immersion.sink?.memory?.clear()
@@ -268,6 +282,7 @@ internal class ImmersionSession(
         setModes()
         panels.forEach { it.showTrack(description()) }
         place()
+        offerReady(track)
     }
 
     fun translationOf(cue: Cue) = second?.during(cue).orEmpty()
@@ -285,7 +300,7 @@ internal class ImmersionSession(
         catchUp?.let { return it.step() }
         val track = track ?: return if (lacking || failed) overlay.show(-1, controlsShown()) else Unit
         if (!resumed) return slowDown()
-        if (player.isPlaying) {
+        if (player.isPlaying && !followMoment()) {
             val now = lineTime()
             when (val action = follower.step(now).also { if (it != LineFollower.Action.None) Log.d(TAG, "at $now: $it") }) {
                 is LineFollower.Action.Pause -> { player.pause(); held = action.index }
@@ -317,17 +332,24 @@ internal class ImmersionSession(
         normalSpeed = null
     }
 
+    /** [seek] is at it, not a finger */
+    private var seeking = false
+
     /** To exactly there: the player's own seeks go to the nearest key frame, which may be another line */
     private fun seek(ms: Long) {
         val parameters = player.seekParameters
         player.setSeekParameters(SeekParameters.EXACT)
+        seeking = true
         player.seekTo(ms.coerceAtLeast(0))
+        seeking = false
         player.setSeekParameters(parameters)
     }
 
     fun play(index: Int) {
         val cue = track?.cues?.getOrNull(index) ?: return
         Log.d(TAG, "at ${lineTime()}: to line $index, ${cue.startMs}")
+        before = null
+        momentEnd = null
         seek(cue.startMs + offset)
         player.play()
         panels.forEach { it.nowFollow() }
@@ -416,9 +438,132 @@ internal class ImmersionSession(
 
     // ---- Views ----
 
-    private fun pickTab(lines: Boolean) {
-        linesPicked = lines
+    private fun pickTab(tab: Tab) {
+        if (tab == picked) return
+        if (tab == Tab.READY) startReady() else if (picked == Tab.READY) endReady()
+        picked = tab
         place()
+    }
+
+    // ---- Before the video ----
+
+    /** Yomitori can say what's in the lines, so there's a tab for it; nothing is looked for until that's opened */
+    private var canReady = false
+    private var readyWords: List<Preview>? = null
+    private var readyGrammar = emptyList<Preview>()
+    private var readyLooking = false
+    private var readyFailed = false
+    /** Where the video was as the tab was opened, and whether it played; null once it's played or moved by hand */
+    private var before: Pair<Long, Boolean>? = null
+    /** Where the line ends that's being heard from there, in the lines' time */
+    private var momentEnd: Long? = null
+
+    private fun forgetReady() {
+        canReady = false
+        readyWords = null
+        readyGrammar = emptyList()
+        readyLooking = false
+        readyFailed = false
+        before = null
+        momentEnd = null
+        if (picked == Tab.READY) picked = Tab.LINES
+    }
+
+    private fun offerReady(track: Track) {
+        val now = generation
+        worker.execute {
+            val can = yomitoriFor(track)?.words(activity.applicationContext, emptyList(), track.language) != null
+            main.post { if (now == generation && can) { canReady = true; place() } }
+        }
+    }
+
+    private fun yomitoriFor(track: Track) = Yomitori.installed(activity)?.takeIf { it.fit == Yomitori.Fit.FITS && it.knows(track.language) }
+
+    private fun startReady() {
+        before = player.currentPosition to player.playWhenReady
+        player.pause()
+        if (readyWords == null && !readyLooking) findReady()
+        showReady()
+        ready.toTop()
+    }
+
+    /** Back to where the video was, if only lines were heard meanwhile */
+    private fun endReady() {
+        momentEnd = null
+        val (at, played) = before ?: return
+        before = null
+        seek(at)
+        if (played) player.play() else player.pause()
+    }
+
+    /** On to the video itself: from its start, if it had only just begun */
+    fun watch() {
+        before = before?.let { (at, _) -> (if (at < JUST_BEGUN_MS) 0 else at) to true }
+        pickTab(Tab.LINES)
+        player.play()
+    }
+
+    private fun findReady() {
+        val track = track ?: return
+        val now = generation
+        readyLooking = true
+        readyFailed = false
+        worker.execute {
+            val began = SystemClock.uptimeMillis()
+            val context = activity.applicationContext
+            val texts = track.cues.map { it.text }
+            val yomitori = yomitoriFor(track)
+            val found = yomitori?.words(context, texts, track.language)
+            val split = SystemClock.uptimeMillis()
+            val words = found?.let { yomitori.withMeanings(context, GetReady.words(it, track.cues, CANDIDATES)) }
+            main.post { if (now == generation) { readyWords = words; showReady() } }
+            val meant = SystemClock.uptimeMillis()
+            val grammar = if (words == null) emptyList() else GetReady.grammar(yomitori.grammar(context, texts, track.language), track.cues, CANDIDATES)
+            Log.d(TAG, "get ready: ${texts.size} lines, ${found?.all?.size} words in ${split - began} ms, anki ${found?.anki}, meanings in ${meant - split} ms, grammar in ${SystemClock.uptimeMillis() - meant} ms")
+            main.post {
+                if (now != generation) return@post
+                readyGrammar = grammar
+                readyLooking = false
+                readyFailed = words == null
+                showReady()
+            }
+        }
+    }
+
+    private fun showReady() {
+        val words = readyWords
+        val known = settings.known(grammar = false)
+        val knownGrammar = settings.known(grammar = true)
+        when {
+            readyFailed -> ready.say(R.string.immersion_ready_failed)
+            // The grammar may take longer: the words are there meanwhile
+            words == null || words.isEmpty() && readyLooking -> ready.say(R.string.immersion_ready_looking)
+            else -> ready.show(words.filter { it.key !in known }.take(READY_WORDS), readyGrammar.filter { it.key !in knownGrammar }.take(READY_GRAMMAR))
+        }
+    }
+
+    /** It goes, here and before other videos, and the next one takes its place */
+    fun markKnown(preview: Preview, grammar: Boolean) {
+        settings.addKnown(preview.key, grammar)
+        showReady()
+    }
+
+    /** Only this line; the video goes back to where it was when the tab is left */
+    fun playMoment(index: Int) {
+        val cue = track?.cues?.getOrNull(index) ?: return
+        if (before == null) before = player.currentPosition to false
+        momentEnd = cue.endMs
+        seek(cue.startMs + offset)
+        player.play()
+    }
+
+    /** Whether a single line is being heard, which ends here */
+    private fun followMoment(): Boolean {
+        val end = momentEnd ?: return false
+        if (lineTime() < end - LineFollower.EARLY_MS) return true
+        player.pause()
+        momentEnd = null
+        return true
     }
 
     /** As the app has laid the video out, whichever way the screen is */
@@ -456,16 +601,17 @@ internal class ImmersionSession(
         val shownBefore = panels.filter { it.visibility == View.VISIBLE }
         placedFullScreen = fullScreen
         val tabbed = available && !fullScreen && !small
-        val panelShown = tabbed && linesPicked
+        val panelShown = tabbed && picked == Tab.LINES
         // An upright screen has no room beside the video
         val roomBeside = available && fullScreen && !small && activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val besideShown = roomBeside && settings.sidePanelOpen
-        tabs.show(linesPicked)
+        tabs.show(picked, canReady)
         tabs.visibility = if (tabbed) View.VISIBLE else View.GONE
         val above = if (tabbed) tabs.dp(TABS_DP) else 0
         if (watchArea.paddingTop != above) watchArea.setPadding(0, above, 0, 0)
         placeBeside(besideShown)
         below.visibility = if (panelShown) View.VISIBLE else View.GONE
+        ready.shown(tabbed && picked == Tab.READY)
         val open = panelShown || besideShown
         buttons.show(on, lines = track != null, open = open, closed = roomBeside && !besideShown)
         overlay.visibility = if ((track != null || lacking || failed) && !panelShown && !small) View.VISIBLE else View.GONE
@@ -680,6 +826,11 @@ internal class ImmersionSession(
 
     companion object {
         const val TAG = "Immersion"
+        private const val READY_WORDS = 6
+        private const val READY_GRAMMAR = 2
+        /** As many as there are to take the place of those known already */
+        private const val CANDIDATES = 40
+        private const val JUST_BEGUN_MS = 20_000L
         private const val BRIEFLY_MS = 1_800L
         /** How long to wait before each try for YouTube's translation, which it often refuses at first */
         private val RETRIES_MS = listOf(0L, 2_000L, 6_000L)

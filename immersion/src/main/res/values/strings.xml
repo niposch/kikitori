@@ -15,6 +15,15 @@
     <string name="immersion_open">Transcript</string>
     <string name="immersion_tab_lines">Lines</string>
     <string name="immersion_tab_video">Video</string>
+    <string name="immersion_tab_ready">Get ready</string>
+    <string name="immersion_ready_looking">Looking through the lines…</string>
+    <string name="immersion_ready_nothing">Nothing new here. Enjoy the video!</string>
+    <string name="immersion_ready_failed">That didn\'t work. Open this tab again to retry.</string>
+    <string name="immersion_ready_words">Words you may not know yet</string>
+    <string name="immersion_ready_grammar">Grammar</string>
+    <string name="immersion_ready_known">I know this</string>
+    <string name="immersion_ready_hear">Hear this line</string>
+    <string name="immersion_ready_watch">Watch</string>
     <string name="immersion_lacking">No %1$s subtitles</string>
     <string name="immersion_more">Immersion settings</string>
     <string name="immersion_auto_pause">Pause after line</string>

@@ -44,6 +44,47 @@ internal class Yomitori(val component: ComponentName, newest: Int?, oldest: Int?
             putStringArray("TEXTS", lines.toTypedArray())
         })?.getStringArray("TEXTS")?.toList()?.takeIf { it.size == lines.size }
 
+    /** The words in [lines]; null if it can't say, being too old for that or without dictionaries. Not on the main thread, as the next two */
+    fun words(context: Context, lines: List<String>, language: String): LineWords? {
+        val answer = askAll(context, "words", lines, language) ?: return null
+        val all = answer.flatMap { (first, said) ->
+            val words = said.getStringArray("WORDS").orEmpty()
+            val readings = said.getStringArray("READINGS").orEmpty()
+            val numbers = listOf("LINES", "STARTS", "ENDS", "RANKS", "STATES").map { said.getIntArray(it) ?: IntArray(0) }
+            if (readings.size != words.size || numbers.any { it.size != words.size }) return null
+            val (at, starts, ends, ranks, states) = numbers
+            words.indices.map { LineWord(first + at[it], starts[it], ends[it], words[it], readings[it], ranks[it], states[it]) }
+        }
+        return LineWords(all, answer.any { it.second.getBoolean("ANKI") })
+    }
+
+    /** [previews] with what they mean, without those it has no meaning for */
+    fun withMeanings(context: Context, previews: List<Preview>): List<Preview>? {
+        val meanings = ask(context, "meanings", null, Bundle().apply {
+            putStringArray("WORDS", previews.map { it.key }.toTypedArray())
+            putStringArray("READINGS", previews.map { it.reading ?: it.title }.toTypedArray())
+        })?.getStringArray("MEANINGS")?.takeIf { it.size == previews.size } ?: return null
+        return previews.zip(meanings) { it, meaning -> Preview(it.key, it.title, it.reading, meaning, it.times, it.line, it.start, it.end) }.filter { it.meaning.isNotEmpty() }
+    }
+
+    /** The grammar in [lines]; none if it doesn't have its download for that */
+    fun grammar(context: Context, lines: List<String>, language: String): List<LineGrammar> = askAll(context, "grammar", lines, language).orEmpty().flatMap { (first, said) ->
+        val texts = listOf("IDS", "NAMES", "MEANINGS").map { said.getStringArray(it).orEmpty() }
+        val numbers = listOf("LINES", "STARTS", "ENDS", "LEVELS").map { said.getIntArray(it) ?: IntArray(0) }
+        val size = texts[0].size
+        if (texts.any { it.size != size } || numbers.any { it.size != size }) return emptyList()
+        (0 until size).map { LineGrammar(first + numbers[0][it], numbers[1][it], numbers[2][it], texts[0][it], texts[1][it], texts[2][it], numbers[3][it]) }
+    }
+
+    /** [what] of [lines], as many at a time as it takes, each answer with its first line's index; null if it fails once */
+    private fun askAll(context: Context, what: String, lines: List<String>, language: String): List<Pair<Int, Bundle>>? =
+        (if (lines.isEmpty()) listOf(lines) else lines.chunked(MOST_LINES)).mapIndexed { i, some ->
+            i * MOST_LINES to (ask(context, what, null, Bundle().apply {
+                putString("LANGUAGE", language.substringBefore('-').lowercase())
+                putStringArray("TEXTS", some.toTypedArray())
+            }) ?: return null)
+        }
+
     private fun ask(context: Context, what: String, about: String?, extras: Bundle?): Bundle? =
         runCatching { context.contentResolver.call(Uri.parse("content://${component.packageName}.status"), what, about, extras) }.getOrNull()
 
@@ -51,6 +92,8 @@ internal class Yomitori(val component: ComponentName, newest: Int?, oldest: Int?
         /** The versions of the lookup intent this app can send */
         const val NEWEST = 1
         const val OLDEST = 1
+
+        private const val MOST_LINES = 100
 
         /** What a Yomitori knows that doesn't say, and what one still to be installed surely does */
         val SINCE_EVER = setOf("ja")

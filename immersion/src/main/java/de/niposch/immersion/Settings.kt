@@ -47,6 +47,10 @@ class Settings(context: Context) {
     fun offset(video: String) = prefs.getLong("offset_$video", 0)
     fun setOffset(video: String, ms: Long) = prefs.edit().apply { if (ms == 0L) remove("offset_$video") else putLong("offset_$video", ms) }.apply()
 
+    /** What "I know this" was tapped on before a video: words, and constructions by their id */
+    fun known(grammar: Boolean): Set<String> = prefs.getStringSet(if (grammar) "known_grammar" else "known_words", null)?.toSet().orEmpty()
+    fun addKnown(key: String, grammar: Boolean) = prefs.edit().putStringSet(if (grammar) "known_grammar" else "known_words", known(grammar) + key).apply()
+
     private fun flag(key: String, default: Boolean) = object : kotlin.properties.ReadWriteProperty<Settings, Boolean> {
         override fun getValue(thisRef: Settings, property: kotlin.reflect.KProperty<*>) = prefs.getBoolean(key, default)
         override fun setValue(thisRef: Settings, property: kotlin.reflect.KProperty<*>, value: Boolean) = prefs.edit().putBoolean(key, value).apply()
