@@ -30,7 +30,7 @@ class YomitoriTest {
     }
 
     @Test fun eachBuildLooksForItsOwnKindFirst() {
-        assertEquals("de.niposch.yomitori.debug", Yomitori.preferred(debug = true).first())
+        assertEquals("de.niposch.yomitori.languages", Yomitori.preferred(debug = true).first())
         assertEquals("de.niposch.yomitori", Yomitori.preferred(debug = false).first())
     }
 }

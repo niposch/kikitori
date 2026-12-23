@@ -83,7 +83,7 @@ android {
         debug {
             // Always an app of its own beside the release, also where there's a release key. GitHub's
             // APKs can't update it, so it doesn't look for any.
-            applicationIdSuffix '.debug'
+            applicationIdSuffix '.languages'
             signingConfig signingConfigs.debug
             buildConfigField 'boolean', 'IN_APP_UPDATES', 'false'
         }
