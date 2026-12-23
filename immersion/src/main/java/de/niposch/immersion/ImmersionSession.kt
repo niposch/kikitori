@@ -68,11 +68,11 @@ internal class ImmersionSession(
     private val screen = activity.findViewById<ViewGroup>(android.R.id.content)
     private val overlay = SubtitleOverlay(activity, this)
     /** The transcript under the video, on a tab next to the app's page, and beside it in full screen */
-    private val below = TranscriptPanel(activity, this, dark = false)
-    private val tabs = WatchTabs(activity, onPick = ::pickTab, onMore = ::showMenu)
+    private var below = TranscriptPanel(activity, this, dark = false)
+    private var tabs = WatchTabs(activity, onPick = ::pickTab, onMore = ::showMenu)
     private var linesPicked = true
     private val beside = TranscriptPanel(activity, this, dark = true) { toggleSidePanel() }
-    private val panels = listOf(below, beside)
+    private val panels get() = listOf(below, beside)
     private val buttons = PlayerButtons(controls, this)
     /** Over the video while a line is heard out for its card */
     private val still = ImageView(activity).apply { visibility = View.GONE; setBackgroundColor(0xFF000000.toInt()) }
@@ -101,10 +101,8 @@ internal class ImmersionSession(
     init {
         videoArea.addView(still, FrameLayout.LayoutParams(-1, -1).apply { gravity = Gravity.CENTER })
         videoArea.addView(overlay, FrameLayout.LayoutParams(-1, -1))
-        watchArea.addView(below, FrameLayout.LayoutParams(-1, -1))
-        // In the room that place() keeps free above the page
         watchArea.clipToPadding = false
-        watchArea.addView(tabs, FrameLayout.LayoutParams(-1, tabs.dp(TABS_DP)).apply { topMargin = -tabs.dp(TABS_DP) })
+        addUnderVideo()
         videoArea.addOnLayoutChangeListener(resized)
         // Over the whole screen rather than in the video's box, whose swipes would take the list's
         screen.addView(beside, FrameLayout.LayoutParams(0, -1, Gravity.END))
@@ -112,6 +110,26 @@ internal class ImmersionSession(
         showPlaying()
         place()
         main.post(tick)
+    }
+
+    private fun addUnderVideo() {
+        below.visibility = View.GONE
+        watchArea.addView(below, FrameLayout.LayoutParams(-1, -1))
+        // In the room that place() keeps free above the page
+        watchArea.addView(tabs, FrameLayout.LayoutParams(-1, tabs.dp(TABS_DP)).apply { topMargin = -tabs.dp(TABS_DP) })
+    }
+
+    /** Between light and dark: what's under the video goes at once, and comes back in the new colours when the app's page has them */
+    fun recolour() {
+        val said = below.said
+        for (view in listOf(below, tabs)) watchArea.removeView(view)
+        below = TranscriptPanel(activity, this, dark = false).apply { showTrack(said) }
+        tabs = WatchTabs(activity, onPick = ::pickTab, onMore = ::showMenu)
+        main.post {
+            addUnderVideo()
+            showPlaying()
+            place()
+        }
     }
 
     fun close() {
