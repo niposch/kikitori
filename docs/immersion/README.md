@@ -22,6 +22,8 @@ NewTube for learning a language from videos, and the sister app of Yomitori, the
 
 **Cards.** With Yomitori, a lookup takes along the frame, the line's sound and a link to the moment. If the sound hasn't played yet, the app plays that line muted behind a still picture while the dictionary is in front, then goes back. Any other dictionary app gets the word (Android's *process text*).
 
+**The first start.** Once, before the home screen: the language learned and the one spoken, then whether Yomitori is there, fits and has dictionaries, with the button for what's missing and a sentence to try it on. In the settings, *Set up again* brings it back. A language Yomitori doesn't know (it says which it does) goes to any other dictionary app, there and in videos.
+
 **Ordinary watching.** The bird among the player's buttons, before CC, turns the mode off and on (filled: on), and it stays so for the next videos; held, it opens the settings, which have the switch too. Off, the player is NewTube's but for the bird. In picture-in-picture nothing of it shows.
 
 ## How it hangs on NewTube
@@ -40,6 +42,7 @@ Everything is in `immersion/`, but for these hooks, each marked `IMMERSION`:
 | `ui/playback/MobilePlaybackService.java` | `Immersion.stepInFront(…)`, the same for headphones and the notification |
 | `ui/playback/PlayerTimeBar.java` | Two colours |
 | `ui/browse/MobileBrowseActivity.java`, `BrowseTopBar.java`, `res/layout/activity_mobile_browse.xml` | The home screen's band with the bird, `Immersion.colourStatusBar(…)`, and the lower bar at the bottom without words |
+| `ui/browse/MobileBrowseActivity.java` | `Immersion.firstStart(…)` once the home screen is in front, `Immersion.firstStartDue(…)` before it asks for notifications, which the first start does then |
 | `res/layout/sheet_mobile_update.xml` | One colour |
 | `ui/settings/SettingsPages.java` | The row in the settings |
 | `update/AppUpdates.java` | Where the update sheet's release notes are |
@@ -107,4 +110,5 @@ After a breaking change, keep sending the old version too for a while (`OLDEST` 
 | `PlayerButtons` | The bird, and what becomes of the player's own buttons, which it finds by name |
 | `Lookup` | The intent to Yomitori (its `docs/lookup-intent.md`) and the provider for the files |
 | `Yomitori` | The Yomitori installed, and whether it and this app understand each other |
+| `FirstStartActivity` | The first start's two steps |
 | `Updates` | The dialog when they don't, and the ways to a newer version of either |

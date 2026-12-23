@@ -2,6 +2,11 @@
 
 Kikitori's own versions. What it takes over from NewTube is in [NewTube's changelog](../CHANGELOG.md).
 
+## 1.2.0
+
+- The first start asks which language you're learning and which you speak, and checks that Yomitori is ready to look words up. *Settings → Immersion → Set up again* brings it back
+- Words in a language Yomitori doesn't know go to another dictionary app, instead of to Yomitori
+
 ## 1.1.0
 
 - Under the video, switch between its lines and its page; every video starts with the lines

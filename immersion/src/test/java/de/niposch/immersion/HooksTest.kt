@@ -47,6 +47,11 @@ class HooksTest {
         assertEquals(1, hooks("smarttubetv/src/stmobile/res/layout/activity_mobile_browse.xml", "@drawable/kikitori_band"))
     }
 
+    @Test fun theHomeScreenLeadsToTheFirstStart() {
+        assertEquals(1, hooks("$app/ui/browse/MobileBrowseActivity.java", "Immersion.firstStart("))
+        assertEquals(1, hooks("$app/ui/browse/MobileBrowseActivity.java", "Immersion.firstStartDue("))
+    }
+
     @Test fun theSettingsHaveTheirRow() = assertEquals(1, hooks("$app/ui/settings/SettingsPages.java", "Immersion.showSettings("))
 
     @Test fun theUpdaterReadsKikitorisReleases() {

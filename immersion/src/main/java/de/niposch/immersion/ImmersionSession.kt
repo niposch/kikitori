@@ -490,7 +490,8 @@ internal class ImmersionSession(
     fun lookUp(index: Int, character: Int, view: CueTextView) {
         val track = track ?: return
         val info = video ?: return
-        val yomitori = Yomitori.installed(activity)
+        // For a language it doesn't know, the word goes to another dictionary app
+        val yomitori = Yomitori.installed(activity)?.takeIf { it.knows(track.language) }
         if (yomitori != null && yomitori.fit != Yomitori.Fit.FITS) {
             lookedUpWhilePlaying = player.playWhenReady
             player.pause()
@@ -531,7 +532,7 @@ internal class ImmersionSession(
         if (!Lookup.send(activity, moment, yomitori)) {
             away = false
             endCatchUp(cancelled = true)
-            UpdateDialog.show(activity, null, ::playOn)
+            UpdateDialog.show(activity, null, ::playOn, track.language)
         }
     }
 

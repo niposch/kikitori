@@ -33,8 +33,17 @@ internal object Updates {
 
 /** Says why a word can't be looked up, with the way out of it. */
 internal object UpdateDialog {
-    /** Null if there's no Yomitori at all. [onStay] if the user doesn't go for the update */
-    fun show(activity: Activity, yomitori: Yomitori?, onStay: () -> Unit) {
+    /** No [yomitori]: there's none, or none for the [language]. [onStay] if the user doesn't go for the update */
+    fun show(activity: Activity, yomitori: Yomitori?, onStay: () -> Unit, language: String = "ja") {
+        if (yomitori == null && language.substringBefore('-') !in Yomitori.NEWEST_KNOWS) {
+            AlertDialog.Builder(activity)
+                .setTitle(R.string.immersion_no_dictionary_title)
+                .setMessage(activity.getString(R.string.immersion_no_other_app, Settings.nameOf(language)))
+                .setPositiveButton(android.R.string.ok) { _, _ -> onStay() }
+                .setOnCancelListener { onStay() }
+                .showRounded(activity)
+            return
+        }
         val own = yomitori?.fit == Yomitori.Fit.KIKITORI_TOO_OLD
         val (title, text, button) = when {
             yomitori == null -> Triple(R.string.immersion_no_dictionary_title, R.string.immersion_no_dictionary, R.string.immersion_get_yomitori)

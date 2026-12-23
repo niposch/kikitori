@@ -11,7 +11,6 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
-import java.util.Locale
 
 /** The immersion mode's settings, over the player or the app's own settings. */
 internal object ImmersionMenu {
@@ -30,7 +29,7 @@ internal object ImmersionMenu {
         fun language(text: Int, now: String, set: (String) -> Unit) {
             label(text)
             box.addView(Spinner(activity).apply {
-                adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_dropdown_item, Settings.LANGUAGES.map { Locale(it).displayLanguage })
+                adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_dropdown_item, Settings.LANGUAGES.map(Settings::nameOf))
                 setSelection(Settings.LANGUAGES.indexOf(now).coerceAtLeast(0))
                 minimumHeight = dp(48)
                 onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -91,6 +90,7 @@ internal object ImmersionMenu {
             .setTitle(R.string.immersion_title)
             .setView(ScrollView(activity).apply { addView(box) })
             .setPositiveButton(R.string.immersion_done, null)
+            .apply { if (video == null) setNeutralButton(R.string.immersion_set_up_again) { _, _ -> FirstStartActivity.open(activity) } }
             .showRounded(activity)
     }
 }

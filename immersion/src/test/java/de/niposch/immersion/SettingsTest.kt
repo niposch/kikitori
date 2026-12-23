@@ -13,4 +13,6 @@ class SettingsTest {
         assertEquals("en", Settings.translationFor("ja", learning = "ja"))
         assertEquals("en", Settings.translationFor("fi", learning = "ja"))
     }
+
+    @Test fun everyLanguageHasASentenceToTry() = assertEquals(Settings.LANGUAGES.toSet(), FirstStartActivity.SENTENCES.keys)
 }

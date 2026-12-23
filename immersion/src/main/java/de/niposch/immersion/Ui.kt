@@ -76,7 +76,7 @@ internal fun AlertDialog.Builder.showRounded(context: Context): AlertDialog = sh
     val colors = Colors(context)
     val view = window?.decorView ?: return@apply
     window?.setBackgroundDrawable(InsetDrawable(rounded(colors.paper, view.dp(24)), view.dp(20)))
-    for (button in listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE)) getButton(button)?.apply {
+    for (button in listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)) getButton(button)?.apply {
         isAllCaps = false
         setTextColor(colors.blue)
     }
