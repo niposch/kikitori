@@ -48,6 +48,17 @@ class CaptionsTest {
         assertEquals(listOf("昨日は雨でした", "昨日は寒かった"), cues.take(2).map { it.text })
     }
 
+    @Test fun `automatic lines keep the space between their words`() {
+        val cues = Captions.parse(json(
+            event(0, 4000, 0L to "wir", 400L to " fahren", 800L to " heute"),
+            event(900, 3000, 0L to "\\n", append = true),
+            event(1000, 4000, 0L to "nach", 600L to " Hause."),
+            event(3000, 1000, 0L to "[Applaus]"),
+            event(3500, 1000, 0L to "schön"),
+        ), true)
+        assertEquals(listOf("wir fahren heute nach Hause.", "schön"), cues.map { it.text })
+    }
+
     @Test fun `automatic lines are cut at pauses and sentence ends, not at the screen's width`() {
         val cues = Captions.parse(json(
             """{"tStartMs":0,"dDurationMs":9999,"id":1}""",

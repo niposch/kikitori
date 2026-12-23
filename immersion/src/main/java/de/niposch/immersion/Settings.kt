@@ -54,7 +54,7 @@ class Settings(context: Context) {
     }
 
     companion object {
-        val LANGUAGES = listOf("ja", "en", "de", "es", "fr", "it", "pt", "nl", "pl", "ru", "ko", "zh", "vi", "id", "tr", "ar", "hi", "sv")
+        val LANGUAGES = listOf("ja", "en", "de", "es", "fr", "it", "pt", "nl", "pl", "ru", "ko", "zh", "vi", "id", "tr", "ar", "hi", "sv", "el", "uk", "cs")
 
         /** What to translate [learning] to on a phone in the language [phone]: English if that's no help */
         internal fun translationFor(phone: String, learning: String): String {
