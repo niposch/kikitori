@@ -1,7 +1,13 @@
 package de.niposch.immersion
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Build
@@ -26,6 +32,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo
 import java.util.concurrent.Callable
 import java.io.ByteArrayOutputStream
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -64,6 +71,7 @@ internal class ImmersionSession(
     private var selected: IntRange? = null
     private var lookedUpWhilePlaying = false
     private var lookedUpFrom: Long? = null // where the line begins that was being said then
+    private var lookedUpFrame: Bitmap? = null // what the video showed then
     private var away = false // in the dictionary, to play on when back
     private var catchUp: CatchUp? = null
 
@@ -102,6 +110,19 @@ internal class ImmersionSession(
     private val resized = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (fullScreen != placedFullScreen) main.post(::place) }
     private var placedFullScreen = false
 
+    /** A tap on one of the other lines, while Yomitori is over them: looked up as if it had come here. The name is only known to the Yomitori it's sent to */
+    private val tapAction = "de.niposch.kikitori.TAP." + UUID.randomUUID()
+    private val taps = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (!away) return
+            val x = intent.getIntExtra(Lookup.EXTRA + "X", -1)
+            val y = intent.getIntExtra(Lookup.EXTRA + "Y", -1)
+            val line = lines().firstOrNull { it.visibleBounds()?.contains(x, y) == true } ?: return
+            val at = IntArray(2).also(line::getLocationOnScreen)
+            line.onCharacter?.invoke(line.characterAt((x - at[0]).toFloat(), (y - at[1]).toFloat()) ?: return)
+        }
+    }
+
     init {
         videoArea.addView(still, FrameLayout.LayoutParams(-1, -1).apply { gravity = Gravity.CENTER })
         videoArea.addView(overlay, FrameLayout.LayoutParams(-1, -1))
@@ -111,9 +132,16 @@ internal class ImmersionSession(
         // Over the whole screen rather than in the video's box, whose swipes would take the list's
         screen.addView(beside, FrameLayout.LayoutParams(0, -1, Gravity.END))
         player.addListener(listener)
+        listenForTaps()
         showPlaying()
         place()
         main.post(tick)
+    }
+
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
+    private fun listenForTaps() {
+        if (Build.VERSION.SDK_INT >= 33) activity.registerReceiver(taps, IntentFilter(tapAction), Context.RECEIVER_NOT_EXPORTED)
+        else activity.registerReceiver(taps, IntentFilter(tapAction))
     }
 
     private fun addUnderVideo() {
@@ -143,6 +171,7 @@ internal class ImmersionSession(
         slowDown()
         main.removeCallbacksAndMessages(null)
         player.removeListener(listener)
+        activity.unregisterReceiver(taps)
         stockSubtitles?.alpha = 1f
         buttons.remove()
         for (view in listOf(still, overlay)) videoArea.removeView(view)
@@ -466,8 +495,7 @@ internal class ImmersionSession(
         if (watchArea.paddingTop != above) watchArea.setPadding(0, above, 0, 0)
         placeBeside(besideShown)
         below.visibility = if (panelShown) View.VISIBLE else View.GONE
-        val open = panelShown || besideShown
-        buttons.show(on, lines = track != null, open = open, closed = roomBeside && !besideShown)
+        buttons.show(on, lines = track != null, below = panelShown, closed = roomBeside && !besideShown)
         overlay.visibility = if ((track != null || lacking || failed) && !panelShown && !small) View.VISIBLE else View.GONE
         // A hidden list can't scroll: once it has its size, to the line being said
         for (panel in panels - shownBefore) if (panel.visibility == View.VISIBLE) panel.post { panel.nowFollow() }
@@ -482,6 +510,7 @@ internal class ImmersionSession(
         endCatchUp(cancelled = true)
         if (away) {
             away = false
+            lookedUpFrame = null
             selected?.let { toggleSelected(it.first) } // looked up in: done with
             if (lookedUpWhilePlaying && settings.resume) {
                 lookedUpFrom?.let(::seek) // the line again from its start, with the word now known
@@ -514,6 +543,16 @@ internal class ImmersionSession(
         panels.forEach { it.showLines() }
     }
 
+    /** The lines on the screen that can be tapped */
+    private fun lines(): List<CueTextView> = (panels + overlay).filter { it.isShown }.flatMap(::linesIn)
+
+    private fun linesIn(view: View): List<CueTextView> = when {
+        !view.isShown -> emptyList()
+        view is CueTextView -> listOfNotNull(view.takeIf { it.onCharacter != null })
+        view is ViewGroup -> (0 until view.childCount).flatMap { linesIn(view.getChildAt(it)) }
+        else -> emptyList()
+    }
+
     fun lookUp(index: Int, character: Int, view: CueTextView) {
         val track = track ?: return
         val info = video ?: return
@@ -536,15 +575,18 @@ internal class ImmersionSession(
             if (range.first + i == index) at = text.length + character
             text += cue.text
         }
-        lookedUpWhilePlaying = player.playWhenReady
+        // From one line to another in the open dictionary: what was before the first counts
+        val further = away
+        endCatchUp(cancelled = true)
+        if (!further) lookedUpWhilePlaying = player.playWhenReady
         player.pause()
         away = true
         val start = cues.first().startMs + offset
         val end = cues.last().endMs + offset
-        val frame = frame()
+        val frame = if (further) lookedUpFrame else frame().also { lookedUpFrame = it }
         // A line picked from the list isn't what's on screen: its own picture is taken on the way
         val elsewhere = player.currentPosition !in start - NEARBY_MS..end + NEARBY_MS
-        lookedUpFrom = if (elsewhere) null else track.cues.getOrNull(if (held >= 0) held else track.lastStarted(lineTime()))?.let { it.startMs + offset }
+        if (!further) lookedUpFrom = if (elsewhere) null else track.cues.getOrNull(if (held >= 0) held else track.lastStarted(lineTime()))?.let { it.startMs + offset }
         val picture = CompletableFutureCompat()
         val short = end - start <= MAX_CLIP_MS
         val audio = if (yomitori != null && short) lineAudio(start - PAD_MS, end + PAD_MS, frame, picture.takeIf { elsewhere }) else null
@@ -555,12 +597,14 @@ internal class ImmersionSession(
             TranscriptPanel.clock(start),
             view.screenBounds(), view.characterBounds().takeIf { alone },
             picture.future.takeIf { frame != null }, audio,
+            lines().filter { it !== view }.mapNotNull { it.visibleBounds() },
+            PendingIntent.getBroadcast(activity, 0, Intent(tapAction).setPackage(activity.packageName), PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0),
         )
         if (!Lookup.send(activity, moment, yomitori)) {
             away = false
             endCatchUp(cancelled = true)
             UpdateDialog.show(activity, null, ::playOn, track.language)
-        }
+        } else if (!resumed) catchUp?.start() // Yomitori is over this already
     }
 
     /** After a dialog that came instead of a lookup */
@@ -624,6 +668,7 @@ internal class ImmersionSession(
         fun start() {
             if (started) return
             started = true
+            main.removeCallbacks(hideStill)
             Log.d(TAG, "catch-up starts")
             stepped = SystemClock.uptimeMillis()
             until = stepped + (end - start) + CATCH_UP_EXTRA_MS
@@ -659,10 +704,24 @@ internal class ImmersionSession(
                 player.setPlaybackSpeed(speed)
                 player.volume = volume
                 seek(back)
-                main.postDelayed({ still.visibility = View.GONE; still.setImageBitmap(null) }, 350)
+                stillUntil = SystemClock.uptimeMillis() + STILL_LATEST_MS
+                main.postDelayed(hideStill, STILL_MS)
             }
             done(whole)
         }
+    }
+
+    private var stillUntil = 0L
+
+    /** Once the video is back where it was: until then it would show the line heard out, or nothing */
+    private val hideStill = object : Runnable {
+        override fun run() {
+            if (player.playbackState == Player.STATE_BUFFERING && SystemClock.uptimeMillis() < stillUntil) return again()
+            still.visibility = View.GONE
+            still.setImageBitmap(null)
+        }
+
+        private fun again() { main.postDelayed(this, STILL_MS) }
     }
 
     private fun endCatchUp(cancelled: Boolean) { catchUp?.end(!cancelled) }
@@ -685,6 +744,8 @@ internal class ImmersionSession(
         private val RETRIES_MS = listOf(0L, 2_000L, 6_000L)
         /** Lines translated by Yomitori in one go: they show as they come */
         private const val AT_ONCE = 12
+        private const val STILL_MS = 350L
+        private const val STILL_LATEST_MS = 5_000L
         private const val TABS_DP = 48
         private const val READING_MS = 5 * 60_000L
         private const val FAILED_SHOWN_MS = 8_000L
