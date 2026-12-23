@@ -1,18 +1,19 @@
 # Third-party notices & attributions
 
-Kikitori is a fork of **NewTube** (https://github.com/aleixrodriala/newtube, MIT), and
+Kikitori is a fork of **NewTube** (https://github.com/aleixrodriala/newtube, MIT). Kikitori is under the GPL-3.0-or-later, and
 what's said of NewTube below goes for Kikitori too. The first section is Kikitori's own check of
 what its APK contains.
 
 NewTube bundles or depends on third-party software and data. This file collects
 the required attributions and license notices. NewTube itself is MIT-licensed
-(see [`LICENSE`](LICENSE)).
+(see [`LICENSE-MIT`](LICENSE-MIT)).
 
 ## What the APK contains
 
 | Part | License |
 |---|---|
-| Kikitori, NewTube, SmartTube with MediaServiceCore and SharedModules (© yuliskov and contributors) | MIT |
+| Kikitori's own part, and the app as a whole (© niposch) | [GPL-3.0-or-later](LICENSE) |
+| NewTube and SmartTube with MediaServiceCore and SharedModules (© yuliskov and contributors) | [MIT](LICENSE-MIT) |
 | The proof-of-origin tokens in MediaServiceCore (`potokennp2`, `po_token.html`): largely from [NewPipe](https://github.com/TeamNewPipe/NewPipe), © Team NewPipe | GPL-3.0-or-later |
 | `Proxy.java` in `common/`: from OpenJDK, © Oracle | GPL-2.0 with the Classpath exception |
 | [J2V8](https://github.com/eclipsesource/J2V8), © EclipseSource, with [V8](https://v8.dev) | EPL-1.0, BSD-3-Clause |

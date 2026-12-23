@@ -52,7 +52,7 @@ git submodule update --init --recursive
 ./gradlew :immersion:testDebugUnitTest :smarttubetv:assembleStmobileDebug
 ```
 
-In a conflict, take upstream's side and put the hook back. This fork's own are `README.md`, `PRIVACY.md` and `.github/`: keep ours there, and keep upstream's workflows deleted, as they're for NewTube's own website, feed and store builds. `HooksTest` fails if one is missing, as a merge can drop one and still build. Then on a phone: a video with captions, a lookup with a card, full screen with the panel.
+In a conflict, take upstream's side and put the hook back. This fork's own are `README.md`, `PRIVACY.md`, `LICENSE` (upstream's MIT license is `LICENSE-MIT`) and `.github/`: keep ours there, and keep upstream's workflows deleted, as they're for NewTube's own website, feed and store builds. `HooksTest` fails if one is missing, as a merge can drop one and still build. Then on a phone: a video with captions, a lookup with a card, full screen with the panel.
 
 Debug builds log what the mode does: `adb logcat -s Immersion`.
 

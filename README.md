@@ -75,6 +75,6 @@ Looking for a YouTube app without the learning part? Take NewTube.
 
 ## License
 
-[MIT](LICENSE), like NewTube and SmartTube. The parts and services with licenses of their own are in the [third-party notices](THIRD_PARTY_NOTICES.md). Some of that data may only be used non-commercially, and Kikitori is free and without ads.
+[GPL-3.0-or-later](LICENSE), like Yomitori. Copyright (C) 2026 niposch for what Kikitori adds. NewTube and SmartTube, which it's built on, are under the [MIT license](LICENSE-MIT), copyright (c) 2020-present yuliskov and contributors. Some of the code that gets videos from YouTube comes from [NewPipe](https://github.com/TeamNewPipe/NewPipe) (GPL-3.0). All parts and services with licenses of their own are in the [third-party notices](THIRD_PARTY_NOTICES.md). Some of that data may only be used non-commercially, and Kikitori is free and without ads.
 
 *Kikitori is an unofficial project, not affiliated with or endorsed by Google or YouTube. YouTube and Android are trademarks of Google LLC.*

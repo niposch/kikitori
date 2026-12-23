@@ -3,6 +3,7 @@
 <resources>
     <string name="about_source_code_url" translatable="false">https://github.com/niposch/kikitori</string>
     <string name="about_license_url" translatable="false">https://github.com/niposch/kikitori/blob/main/LICENSE</string>
+    <string name="about_license_name" translatable="false">GNU General Public License 3.0</string>
     <string name="mobile_about_repo_url" translatable="false">https://github.com/niposch/kikitori</string>
     <string name="mobile_about_site_url" translatable="false">https://github.com/niposch/kikitori</string>
     <!-- What the updater reads: .github/workflows/kikitori-release.yml puts it on every release -->
