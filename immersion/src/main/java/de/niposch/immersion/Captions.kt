@@ -14,6 +14,8 @@ class Track(cues: List<Cue>, val language: String, val automatic: Boolean) {
         }.filter { it.endMs > it.startMs }
     }
 
+    private companion object { const val AGAIN_MS = 1500L }
+
     /** The last line that has started at [ms], still being said or not; -1 before the first */
     fun lastStarted(ms: Long): Int {
         var low = 0
@@ -23,6 +25,15 @@ class Track(cues: List<Cue>, val language: String, val automatic: Boolean) {
             if (cues[middle].startMs <= ms) low = middle + 1 else high = middle
         }
         return low - 1
+    }
+
+    /**
+     * The line that [by] lines on from [now] is, at [ms]: one back is this same line's start first, as with
+     * a song, unless that was only just. [said]: it's over, and the video waits behind it
+     */
+    fun step(now: Int, by: Int, ms: Long, said: Boolean): Int {
+        val again = by < 0 && now >= 0 && (said || ms - cues[now].startMs > AGAIN_MS)
+        return (now + if (again) by + 1 else by).coerceIn(0, cues.size - 1)
     }
 
     /** The line being said at [ms]; -1 between lines */

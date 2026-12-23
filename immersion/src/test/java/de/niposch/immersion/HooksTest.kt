@@ -26,6 +26,20 @@ class HooksTest {
         assertEquals(1, hooks("$app/ui/playback/MobilePlaybackActivity.java", "Immersion.detach("))
     }
 
+    @Test fun thePlayersPreviousAndNextGoByLines() = assertEquals(2, hooks("$app/ui/playback/MobilePlaybackActivity.java", "Immersion.step("))
+
+    /** Found by name, and what's missing is silently left alone */
+    @Test fun thePlayersButtonsHaveTheirNames() {
+        val layout = File(root, "smarttubetv/src/stmobile/res/layout/activity_mobile_playback.xml").readText()
+        for (name in listOf("subtitles", "title", "transport", "play_pause", "previous", "next")) assertTrue(name, "@+id/mobile_player_$name\"" in layout)
+    }
+
+    @Test fun theHomeScreenHasItsBand() {
+        assertEquals(1, hooks("$app/ui/browse/MobileBrowseActivity.java", "Immersion.colourStatusBar("))
+        assertEquals(1, hooks("$app/ui/browse/BrowseTopBar.java", "R.id.kikitori_bird"))
+        assertEquals(1, hooks("smarttubetv/src/stmobile/res/layout/activity_mobile_browse.xml", "@drawable/kikitori_band"))
+    }
+
     @Test fun theSettingsHaveTheirRow() = assertEquals(1, hooks("$app/ui/settings/SettingsPages.java", "Immersion.showSettings("))
 
     @Test fun theUpdaterReadsKikitorisReleases() {

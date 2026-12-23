@@ -3,7 +3,18 @@ package de.niposch.immersion
 import android.content.Context
 
 /** How the translation under a line shows */
-enum class Second { OFF, BLURRED, SHOWN }
+enum class Second(internal val icon: Int, internal val label: Int) {
+    OFF(R.drawable.immersion_second_off, R.string.immersion_second_off),
+    BLURRED(R.drawable.immersion_second_blurred, R.string.immersion_second_blurred),
+    SHOWN(R.drawable.immersion_second_shown, R.string.immersion_second_shown),
+}
+
+/** What the video does once a line has been said */
+internal enum class After(val icon: Int, val label: Int) {
+    PLAY(R.drawable.immersion_after_play, R.string.immersion_after_play),
+    PAUSE(R.drawable.immersion_after_pause, R.string.immersion_auto_pause),
+    REPEAT(R.drawable.immersion_after_repeat, R.string.immersion_repeat),
+}
 
 /** What the immersion mode is set to; its own file, apart from the app's preferences. */
 class Settings(context: Context) {

@@ -40,6 +40,18 @@ class CaptionsTest {
         assertTrue(cues[1].endMs < 6000)
     }
 
+    @Test fun `a step back is the line's start first, then the line before`() {
+        val track = Track(listOf(Cue(1000, 5000, "a"), Cue(5000, 9000, "b"), Cue(9000, 12_000, "c")), "ja", false)
+        assertEquals(1, track.step(1, -1, 8000, said = false))
+        assertEquals(0, track.step(1, -1, 5500, said = false))
+        assertEquals(1, track.step(1, -1, 5500, said = true)) // paused after it, however short it was
+        assertEquals(2, track.step(1, 1, 8000, said = false))
+        assertEquals(2, track.step(2, 1, 9500, said = false)) // nothing after the last
+        assertEquals(0, track.step(0, -1, 1200, said = false))
+        assertEquals(0, track.step(-1, -1, 500, said = false)) // before the first
+        assertEquals(0, track.step(-1, 1, 500, said = false))
+    }
+
     @Test fun `lines don't overlap and are found by time`() {
         val track = Track(listOf(Cue(1000, 5000, "a"), Cue(3000, 4000, "b"), Cue(8000, 9000, "c")), "ja", false)
         assertEquals(3000L, track.cues[0].endMs)

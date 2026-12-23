@@ -240,6 +240,12 @@ public class MobileBrowseActivity extends MobileActivity
     private final Runnable mRestoreItemAnimator = this::restoreItemAnimator;
 
     @Override
+    protected void applyMobileSystemBars() {
+        super.applyMobileSystemBars();
+        de.niposch.immersion.Immersion.colourStatusBar(this); // IMMERSION
+    }
+
+    @Override
     protected boolean shouldInsetContentForNavigationBar() {
         // BottomNavigationView paints through the gesture area and applies that inset internally.
         return false;

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kikitori's look, over NewTube's colours, sizes and shapes of the same names. A name upstream drops is just unused here -->
+<resources>
+    <color name="mobile_color_primary">#C8321F</color>
+    <color name="mobile_color_primary_dark">#A02515</color>
+    <color name="mobile_color_cast_active">@color/kikitori_blue</color>
+    <color name="mobile_color_background">@color/kikitori_paper</color>
+    <color name="mobile_color_surface">@color/kikitori_paper</color>
+    <color name="mobile_color_on_surface">@color/kikitori_ink</color>
+    <color name="mobile_color_on_surface_secondary">@color/kikitori_sub</color>
+    <color name="mobile_color_progress">@color/kikitori_yellow</color>
+    <color name="mobile_color_placeholder">#F3E7CC</color>
+    <color name="mobile_color_skeleton_highlight">#FBF4E2</color>
+    <color name="mobile_color_link">@color/kikitori_blue</color>
+    <color name="mobile_color_divider">@color/kikitori_line</color>
+    <color name="mobile_color_pill">@color/kikitori_card</color>
+    <color name="mobile_color_subscribed_button">@color/kikitori_card</color>
+    <color name="mobile_color_comment_parent">@color/kikitori_card</color>
+    <color name="mobile_color_menu_surface">@color/kikitori_paper</color>
+    <color name="mobile_color_comment_handle">@color/kikitori_ink</color>
+    <color name="mobile_color_card">@color/kikitori_card</color>
+    <color name="mobile_color_inverse_surface">@color/kikitori_yellow</color>
+    <color name="mobile_color_on_inverse_surface">@color/kikitori_on_yellow</color>
+    <color name="mobile_color_inverse_ripple">#33000000</color>
+    <color name="mobile_color_field">@color/kikitori_card</color>
+    <color name="mobile_color_background_scrim">#66FFFDF6</color>
+    <color name="mobile_settings_search_bar">@color/kikitori_card</color>
+    <color name="mobile_settings_search_highlight">#66FFC43D</color>
+    <color name="dialog_bg_color">@color/kikitori_paper</color>
+    <color name="dialog_text_color">@color/kikitori_ink</color>
+
+    <dimen name="mobile_card_corner_radius">18dp</dimen>
+    <dimen name="mobile_title_bar_height">50dp</dimen>
+
+    <style name="ShapeAppearance.NewTube.BottomSheet" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">24dp</item>
+        <item name="cornerSizeTopRight">24dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+    <!-- The tab one is on: its icon in a pill of the bird's teal. The bar has no words, so it's lower -->
+    <style name="KikitoriNavIndicator">
+        <item name="android:width">52dp</item>
+        <item name="android:height">32dp</item>
+        <item name="android:color">@color/kikitori_teal_soft</item>
+        <item name="shapeAppearance">@style/KikitoriNavIndicatorShape</item>
+    </style>
+    <style name="KikitoriNavIndicatorShape" parent="ShapeAppearance.MaterialComponents.SmallComponent">
+        <item name="cornerSize">50%</item>
+    </style>
+    <style name="MobileAlertDialogShape" parent="ShapeAppearance.MaterialComponents.MediumComponent">
+        <item name="cornerSize">24dp</item>
+    </style>
+</resources>

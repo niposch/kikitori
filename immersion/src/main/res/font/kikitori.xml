@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zen Maru Gothic's letters (immersion/make-font.py); twice, as Android 7 only knows the app: names -->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <font android:font="@font/zen_maru_medium" android:fontWeight="400" android:fontStyle="normal" app:font="@font/zen_maru_medium" app:fontWeight="400" app:fontStyle="normal" />
+    <font android:font="@font/zen_maru_bold" android:fontWeight="700" android:fontStyle="normal" app:font="@font/zen_maru_bold" app:fontWeight="700" app:fontStyle="normal" />
+</font-family>

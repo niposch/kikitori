@@ -68,13 +68,7 @@ internal class ImmersionSession(
     private val below = TranscriptPanel(activity, this, dark = false) { openPanel(false) }
     private val beside = TranscriptPanel(activity, this, dark = true) { toggleSidePanel() }
     private val panels = listOf(below, beside)
-    private val opener = Chip(activity, 0xFFFFFFFF.toInt(), 0xFF3EA6FF.toInt()).apply {
-        setText(R.string.immersion_open)
-        on(true)
-        (background as android.graphics.drawable.GradientDrawable).setColor(0xE0202020.toInt())
-        setOnClickListener { openPanel(true) }
-    }
-    private val switch = ModeSwitch(controls, this)
+    private val buttons = PlayerButtons(controls, this)
     /** Over the video while a line is heard out for its card */
     private val still = ImageView(activity).apply { visibility = View.GONE; setBackgroundColor(0xFF000000.toInt()) }
 
@@ -91,18 +85,18 @@ internal class ImmersionSession(
             held = -1
             follower.reset()
         }
-        override fun onPlayWhenReadyChanged(play: Boolean, reason: Int) { if (play) held = -1 }
+        override fun onPlayWhenReadyChanged(play: Boolean, reason: Int) { if (play) held = -1; showPlaying() }
+        override fun onPlaybackStateChanged(state: Int) = showPlaying()
     }
 
     init {
         videoArea.addView(still, FrameLayout.LayoutParams(-1, -1).apply { gravity = Gravity.CENTER })
         videoArea.addView(overlay, FrameLayout.LayoutParams(-1, -1))
         watchArea.addView(below, FrameLayout.LayoutParams(-1, -1))
-        watchArea.addView(opener, FrameLayout.LayoutParams(-2, overlay.dp(40), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, overlay.dp(16), overlay.dp(24)) })
         // Over the whole screen rather than in the video's box, whose swipes would take the list's
         screen.addView(beside, FrameLayout.LayoutParams(0, -1, Gravity.END))
         player.addListener(listener)
-        switch.show(on)
+        showPlaying()
         place()
         main.post(tick)
     }
@@ -114,9 +108,9 @@ internal class ImmersionSession(
         main.removeCallbacksAndMessages(null)
         player.removeListener(listener)
         stockSubtitles?.alpha = 1f
-        switch.remove()
+        buttons.remove()
         for (view in listOf(still, overlay)) videoArea.removeView(view)
-        for (view in listOf(below, opener)) watchArea.removeView(view)
+        watchArea.removeView(below)
         screen.removeView(beside)
         videoArea.setPadding(0, 0, 0, 0)
         worker.shutdown()
@@ -141,9 +135,8 @@ internal class ImmersionSession(
 
     private fun load() {
         on = settings.enabled
-        switch.show(on)
         slowDown()
-        val info = video ?: return
+        val info = video ?: return place()
         val now = ++generation
         track = null
         second = null
@@ -269,11 +262,28 @@ internal class ImmersionSession(
         panels.forEach { it.nowFollow() }
     }
 
-    /** The line [by] lines from the one being said, or last said; the first one's start before it */
+    /** The line [by] lines from the one being said, or last said; see [Track.step] for the way back */
     fun stepLine(by: Int) {
         val track = track ?: return
         val now = if (held >= 0) held else track.lastStarted(lineTime())
-        play((now + by).coerceIn(0, track.cues.size - 1))
+        play(track.step(now, by, lineTime(), said = held >= 0))
+    }
+
+    /** For the player's own previous and next: false if they're to go to another video */
+    fun step(by: Int): Boolean {
+        if (track == null || buttons.byVideos) return false
+        stepLine(by)
+        return true
+    }
+
+    fun togglePlay() {
+        if (buttons.play()) return
+        if (player.playWhenReady) player.pause() else player.play()
+    }
+
+    private fun showPlaying() {
+        val playing = player.playWhenReady && player.playbackState != Player.STATE_ENDED
+        panels.forEach { it.showPlaying(playing) }
     }
 
     private fun setModes() {
@@ -284,16 +294,36 @@ internal class ImmersionSession(
         panels.forEach { it.showModes() }
     }
 
-    fun toggleAutoPause() { settings.autoPause = !settings.autoPause; setModes() }
-    fun toggleRepeat() { repeating = !repeating; setModes() }
-    fun nextGaps() { settings.gaps = Gaps.entries[(settings.gaps.ordinal + 1) % Gaps.entries.size]; setModes() }
+    /** Repeating is only for now: the next video would be stuck in its first line */
+    val after get() = if (repeating) After.REPEAT else if (settings.autoPause) After.PAUSE else After.PLAY
+
+    fun nextAfter() {
+        val next = After.entries[(after.ordinal + 1) % After.entries.size]
+        repeating = next == After.REPEAT
+        settings.autoPause = next == After.PAUSE
+        setModes()
+        sayBriefly(next.label)
+    }
+
+    /** What a button without words was just switched to, in the panels' headline */
+    private fun sayBriefly(text: Int) {
+        panels.forEach { it.say(activity.getString(text)) }
+        main.removeCallbacks(sayAgain)
+        main.postDelayed(sayAgain, BRIEFLY_MS)
+    }
+
+    private val sayAgain = Runnable { if (track != null) panels.forEach { it.say(description()) } }
+
     fun nextSecond() {
         settings.second = Second.entries[(settings.second.ordinal + 1) % Second.entries.size]
+        sayBriefly(settings.second.label)
         panels.forEach { it.showModes() }
         overlay.show(shownLine(), controlsShown(), again = true)
     }
 
     // ---- Views ----
+
+    fun openTranscript() { if (fullScreen) toggleSidePanel() else openPanel(true) }
 
     fun openPanel(open: Boolean) {
         settings.panelOpen = open
@@ -328,9 +358,11 @@ internal class ImmersionSession(
         val shownBefore = panels.filter { it.visibility == View.VISIBLE }
         val portrait = !fullScreen
         val panelShown = available && portrait && settings.panelOpen && !small
-        placeBeside(available && fullScreen && settings.sidePanelOpen && !small)
+        val besideShown = available && fullScreen && settings.sidePanelOpen && !small
+        placeBeside(besideShown)
         below.visibility = if (panelShown) View.VISIBLE else View.GONE
-        opener.visibility = if (available && portrait && !settings.panelOpen && !small) View.VISIBLE else View.GONE
+        val open = panelShown || besideShown
+        buttons.show(on, lines = track != null, open = open, closed = available && !open)
         overlay.visibility = if ((track != null || lacking) && !panelShown && !small) View.VISIBLE else View.GONE
         // A hidden list can't scroll: once it has its size, to the line being said
         for (panel in panels - shownBefore) if (panel.visibility == View.VISIBLE) panel.post { panel.nowFollow() }
@@ -527,7 +559,7 @@ internal class ImmersionSession(
     // ---- Settings ----
 
     fun showMenu() = ImmersionMenu.show(activity, settings, video?.videoId, onLanguages = ::load, onLook = {
-        panels.forEach { it.showModes() }
+        setModes()
         place()
     }, onOffset = {
         offset = settings.offset(video?.videoId.orEmpty())
@@ -537,6 +569,7 @@ internal class ImmersionSession(
 
     companion object {
         const val TAG = "Immersion"
+        private const val BRIEFLY_MS = 1_800L
         private const val SIDE_SHARE = 0.36f
         private const val HURRY_SPEED = 2f
         private const val CATCH_UP_SPEED = 2f

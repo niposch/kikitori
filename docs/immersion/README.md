@@ -8,12 +8,14 @@ NewTube for learning a language from videos, and the sister app of Yomitori, the
 
 **Lines.** The learning language's captions, by people if there are any, else YouTube's automatic ones (the panel says which).
 - Tap a character to look its word up, hold a line to join it with others for one lookup, tap beside the text in the transcript to play from there.
-- In portrait the transcript is under the video; ✕ closes it, *Transcript* opens it.
+- In portrait the transcript is under the video; ✕ closes it, the button with the lines on it among the player's own opens it.
 - A video without lines in the language plays as in NewTube. A small line with the player's buttons says there are none, and opens the settings.
-- In full screen, the button with the lines on it opens the transcript beside the video, which makes room. It's off to start with, and stays as you left it. Its button shows with the player's own.
-- Previous, again and next line.
+- In full screen, the same button opens the transcript beside the video, which makes room. It's off to start with, and stays as you left it.
+- Previous and next go by lines: back is the start of this line first, then the line before. Held, they go to the previous and next video.
 
-**Studying.** The chips over the transcript: pause after each line, repeat a line, the time between lines played, fast (2×) or skipped, and the translation blurred until tapped, shown or off. ⋯ has the languages, the text size and the timing of this video's lines.
+**Studying.** At the transcript's foot are the player's buttons, and on either side of them one that switches through what comes after a line (play on, pause, repeat it) and one for the translation (blurred until tapped, shown, off). ⋯ has the rest: the languages, whether the time between lines is played, fast (2×) or skipped, the text size and the timing of this video's lines.
+
+**Each button once.** While the transcript is open, previous, play and next are at its foot and not on the video too. While there are lines, CC is gone, as it would only show the same ones.
 
 **Cards.** With Yomitori, a lookup takes along the frame, the line's sound and a link to the moment. If the sound hasn't played yet, the app plays that line muted behind a still picture while the dictionary is in front, then goes back. Any other dictionary app gets the word (Android's *process text*).
 
@@ -30,10 +32,16 @@ Everything is in `immersion/`, but for these hooks, each marked `IMMERSION`:
 | `player/Media3PlayerController.java` | `Immersion.open(formatInfo)` in the four ways a video opens |
 | `player/Media3PlayerInitializer.java` | `Immersion.tap(…)` round the audio output, which keeps the last sound played |
 | `ui/playback/MobilePlaybackActivity.java` | `Immersion.attach(…)` once the player is there, `Immersion.detach(…)` as it goes |
+| `ui/playback/MobilePlaybackActivity.java` | `Immersion.step(…)` in the clicks on previous and next, which go to another video only if it says no |
+| `ui/playback/PlayerTimeBar.java` | Two colours |
+| `ui/browse/MobileBrowseActivity.java`, `BrowseTopBar.java`, `res/layout/activity_mobile_browse.xml` | The home screen's band with the bird, `Immersion.colourStatusBar(…)`, and the lower bar at the bottom without words |
+| `res/layout/sheet_mobile_update.xml` | One colour |
 | `ui/settings/SettingsPages.java` | The row in the settings |
 | `update/AppUpdates.java` | Where the update sheet's release notes are |
 
-Submodules, layouts and strings of NewTube's are as they were. Views are added in code to the areas the activity already has.
+Submodules, strings and all other layouts of NewTube's are as they were. In the player, views are added in code to the areas the activity already has.
+
+**The look** is in `immersion/app-res`, which wins over NewTube's resources of the same names: `values*/kikitori_look.xml` gives its colours, sizes and styles Kikitori's values, `drawable/` has its shapes. The font is Zen Maru Gothic, `immersion/make-font.py` cuts it down to letters; `android:fontFamily` in `Theme.NewTube` (marked) sets it, and the task `ownFont…` in `immersion/app.gradle` puts it where NewTube's layouts and styles name Android's. The colours themselves are in `immersion/src/main/res/values*/colors.xml`. A style there replaces NewTube's whole, so compare the two when upstream changes one. A new colour of NewTube's shows in its own until it's added there.
 
 What it relies on without a hook, so look here if something breaks after a merge:
 - the player's one media item, starting at 1,000,000 s of renderer time (ExoPlayer's constant): that's how a sound is matched to its place in the video;
@@ -89,7 +97,7 @@ After a breaking change, keep sending the old version too for a while (`OLDEST` 
 | `LineFollower` | When to pause, repeat, hurry or skip |
 | `AudioTap` | The last sound played, and a line of it as an M4A |
 | `TranscriptPanel`, `SubtitleOverlay`, `CueTextView` | The transcript, the line over the video, a line whose characters can be tapped |
-| `ModeSwitch` | The bird. It finds CC's button (`mobile_player_subtitles`) by its name |
+| `PlayerButtons` | The bird, and what becomes of the player's own buttons, which it finds by name |
 | `Lookup` | The intent to Yomitori (its `docs/lookup-intent.md`) and the provider for the files |
 | `Yomitori` | The Yomitori installed, and whether it and this app understand each other |
 | `Updates` | The dialog when they don't, and the ways to a newer version of either |

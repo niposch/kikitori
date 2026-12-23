@@ -2,34 +2,45 @@ package de.niposch.immersion
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.HorizontalScrollView
+import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.LinearSmoothScroller
 import androidx.recyclerview.widget.RecyclerView
 
-/** Under the video, in place of the page, or beside it in full screen ([dark], as the player is): every line, the one being said marked, and how to move between them. */
+/**
+ * Under the video, in place of the page, or beside it in full screen ([dark], as the player is): every
+ * line, the one being said marked, and at the foot the player's buttons, which aren't on the video then.
+ */
 @SuppressLint("ViewConstructor", "NotifyDataSetChanged")
 internal class TranscriptPanel(context: Context, private val session: ImmersionSession, dark: Boolean, onClose: () -> Unit) : LinearLayout(context) {
-    private val ink = if (dark) 0xFFFFFFFF.toInt() else context.color(android.R.attr.textColorPrimary, 0xFFFFFFFF.toInt()).alpha(255)
-    private val paper = if (dark) 0xFF0F0F0F.toInt() else context.color(android.R.attr.colorBackground, 0xFF0F0F0F.toInt())
-    private val accent = 0xFF3EA6FF.toInt()
+    private val colors = Colors(context, dark)
 
-    private val autoPause = Chip(context, ink, accent).apply { setText(R.string.immersion_auto_pause); setOnClickListener { session.toggleAutoPause() } }
-    private val repeat = Chip(context, ink, accent).apply { setText(R.string.immersion_repeat); setOnClickListener { session.toggleRepeat() } }
-    private val gaps = Chip(context, ink, accent).apply { setOnClickListener { session.nextGaps() } }
-    private val second = Chip(context, ink, accent).apply { setOnClickListener { session.nextSecond() } }
     private val about = TextView(context).apply {
-        textSize = 12f
-        setTextColor(ink.alpha(170))
-        setPadding(dp(16), dp(2), dp(16), dp(6))
+        textSize = 13f
+        setTextColor(colors.sub)
+        gravity = Gravity.CENTER_VERTICAL
+        maxLines = 2
+        setPadding(dp(16), 0, dp(8), 0)
         setOnClickListener { session.retry() }
     }
+    private val after = iconButton(context, R.drawable.immersion_after_play, R.string.immersion_after_play, colors.ink) { session.nextAfter() }
+    private val second = iconButton(context, R.drawable.immersion_second_blurred, R.string.immersion_second_blurred, colors.ink) { session.nextSecond() }
+    private val previous = iconButton(context, R.drawable.immersion_previous, R.string.immersion_previous, colors.ink) { session.stepLine(-1) }
+    private val next = iconButton(context, R.drawable.immersion_next, R.string.immersion_next, colors.ink) { session.stepLine(1) }
+    private val play = iconButton(context, R.drawable.immersion_play, R.string.immersion_play, colors.onBlue) { session.togglePlay() }.apply {
+        background = RippleDrawable(ColorStateList.valueOf(colors.onBlue.alpha(80)), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(this@TranscriptPanel.colors.blue) }, null)
+    }
+
     private val lines = LinearLayoutManager(context)
     private val adapter = Adapter()
     private val list = RecyclerView(context).apply {
@@ -37,7 +48,7 @@ internal class TranscriptPanel(context: Context, private val session: ImmersionS
         adapter = this@TranscriptPanel.adapter
         itemAnimator = null
         clipToPadding = false
-        setPadding(0, 0, 0, dp(80))
+        setPadding(dp(8), 0, dp(8), dp(24))
         addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrollStateChanged(view: RecyclerView, state: Int) {
                 if (state == RecyclerView.SCROLL_STATE_DRAGGING) scrolledAt = SystemClock.uptimeMillis()
@@ -50,37 +61,42 @@ internal class TranscriptPanel(context: Context, private val session: ImmersionS
 
     init {
         orientation = VERTICAL
-        setBackgroundColor(paper)
+        setBackgroundColor(colors.paper)
         isClickable = true // the page underneath gets no touches
         addView(LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            val step = LayoutParams(0, dp(48), 1f)
-            addView(iconButton(context, R.drawable.immersion_previous, R.string.immersion_previous, ink) { session.stepLine(-1) }, step)
-            addView(iconButton(context, R.drawable.immersion_replay, R.string.immersion_replay, ink) { session.stepLine(0) }, step)
-            addView(iconButton(context, R.drawable.immersion_next, R.string.immersion_next, ink) { session.stepLine(1) }, step)
-            addView(iconButton(context, R.drawable.immersion_more, R.string.immersion_more, ink) { session.showMenu() }, step)
-            addView(iconButton(context, R.drawable.immersion_close, R.string.immersion_close, ink) { onClose() }, step)
+            addView(about, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+            addView(iconButton(context, R.drawable.immersion_more, R.string.immersion_more, colors.sub) { session.showMenu() }, LayoutParams(dp(48), dp(48)))
+            addView(iconButton(context, R.drawable.immersion_close, R.string.immersion_close, colors.sub) { onClose() }, LayoutParams(dp(48), dp(48)))
         })
-        addView(HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(LinearLayout(context).apply {
-                setPadding(dp(12), dp(4), dp(12), dp(4))
-                for (chip in listOf(autoPause, repeat, gaps, second)) addView(chip, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply { marginEnd = dp(8) })
-            })
-        })
-        addView(about)
         addView(list, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(View(context).apply { setBackgroundColor(colors.line) }, LayoutParams(LayoutParams.MATCH_PARENT, dp(1)))
+        addView(LinearLayout(context).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            for (button in listOf(after, previous, play, next, second)) {
+                val size = dp(if (button === play) 52 else 48)
+                addView(FrameLayout(context).apply { addView(button, FrameLayout.LayoutParams(size, size, Gravity.CENTER)) }, LayoutParams(0, dp(52), 1f))
+            }
+        })
         showModes()
     }
 
     fun showModes() {
-        autoPause.on(session.settings.autoPause)
-        repeat.on(session.repeating)
-        gaps.setText(when (session.settings.gaps) { Gaps.PLAY -> R.string.immersion_gaps_play; Gaps.FAST -> R.string.immersion_gaps_fast; Gaps.SKIP -> R.string.immersion_gaps_skip })
-        gaps.on(session.settings.gaps != Gaps.PLAY)
-        second.setText(when (session.settings.second) { Second.OFF -> R.string.immersion_second_off; Second.BLURRED -> R.string.immersion_second_blurred; Second.SHOWN -> R.string.immersion_second_shown })
-        second.on(session.settings.second != Second.OFF)
+        after.show(session.after.icon, session.after.label, session.after != After.PLAY)
+        val shown = session.settings.second
+        second.show(shown.icon, shown.label, shown != Second.OFF)
         adapter.notifyDataSetChanged()
+    }
+
+    private fun ImageButton.show(icon: Int, label: Int, on: Boolean) {
+        setImageResource(icon)
+        contentDescription = context.getString(label)
+        background = RippleDrawable(ColorStateList.valueOf(colors.ink.alpha(60)), if (on) rounded(colors.now, dp(24)) else null, null)
+    }
+
+    fun showPlaying(on: Boolean) {
+        play.setImageResource(if (on) R.drawable.immersion_pause else R.drawable.immersion_play)
+        play.contentDescription = context.getString(if (on) R.string.immersion_pause else R.string.immersion_play)
     }
 
     /** Other lines, or none yet: what the line above the list says */
@@ -88,6 +104,10 @@ internal class TranscriptPanel(context: Context, private val session: ImmersionS
         about.text = message
         current = -1
         revealed.clear()
+        for (button in listOf(previous, next)) {
+            button.isEnabled = session.track != null
+            button.alpha = if (button.isEnabled) 1f else 0.4f
+        }
         adapter.notifyDataSetChanged()
     }
 
@@ -119,7 +139,7 @@ internal class TranscriptPanel(context: Context, private val session: ImmersionS
         follow(true)
     }
 
-    private inner class Row(val box: LinearLayout, val time: TextView, val line: CueTextView, val translation: CueTextView) : RecyclerView.ViewHolder(box)
+    private inner class Row(val box: LinearLayout, val back: GradientDrawable, val time: TextView, val line: CueTextView, val translation: CueTextView) : RecyclerView.ViewHolder(box)
 
     private inner class Adapter : RecyclerView.Adapter<Row>() {
         override fun getItemCount() = session.track?.cues?.size ?: 0
@@ -127,29 +147,31 @@ internal class TranscriptPanel(context: Context, private val session: ImmersionS
         override fun onCreateViewHolder(parent: ViewGroup, type: Int): Row {
             val time = TextView(parent.context).apply {
                 textSize = 12f
-                setTextColor(ink.alpha(150))
+                setTextColor(colors.sub)
                 gravity = Gravity.TOP or Gravity.END
                 setPadding(0, dp(12), dp(10), dp(12))
             }
-            val line = CueTextView(parent.context).apply { setTextColor(ink); setPadding(0, dp(8), dp(16), dp(4)) }
-            val translation = CueTextView(parent.context).apply { setTextColor(ink.alpha(190)); setPadding(0, 0, dp(16), dp(8)) }
+            val line = CueTextView(parent.context).apply { setTextColor(colors.ink); setPadding(0, dp(8), dp(12), dp(8)) }
+            val translation = CueTextView(parent.context).apply { setTextColor(colors.sub); setPadding(0, 0, dp(12), dp(10)) }
+            val back = rounded(0, dp(18))
             val box = LinearLayout(parent.context).apply {
                 layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                addView(time, LayoutParams(dp(56), ViewGroup.LayoutParams.MATCH_PARENT))
+                background = back
+                addView(time, LayoutParams(dp(50), ViewGroup.LayoutParams.MATCH_PARENT))
                 addView(LinearLayout(context).apply {
                     orientation = VERTICAL
                     addView(line, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
                     addView(translation, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
                 }, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             }
-            return Row(box, time, line, translation)
+            return Row(box, back, time, line, translation)
         }
 
         override fun onBindViewHolder(row: Row, position: Int) {
             val cue = session.track?.cues?.getOrNull(position) ?: return
             val scale = session.settings.textScale
             row.time.text = clock(session.videoTime(cue.startMs))
-            row.time.contentDescription = context.getString(R.string.immersion_replay) + " " + row.time.text
+            row.time.contentDescription = context.getString(R.string.immersion_play_from, row.time.text)
             row.time.setOnClickListener { session.play(position) }
             row.line.text = cue.text
             row.line.textSize = 18f * scale
@@ -158,7 +180,7 @@ internal class TranscriptPanel(context: Context, private val session: ImmersionS
             row.line.setOnClickListener { session.play(position) }
             val now = position == current
             row.line.setTypeface(null, if (now) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
-            row.box.setBackgroundColor(if (session.isSelected(position)) accent.alpha(80) else if (now) ink.alpha(28) else 0)
+            row.back.setColor(if (session.isSelected(position)) colors.picked else if (now) colors.now else 0)
             // Only the line being said has its translation; for others it's a tap away on their time
             val translated = if (now && session.settings.second != Second.OFF) session.translationOf(cue) else ""
             row.translation.visibility = if (translated.isEmpty()) View.GONE else View.VISIBLE

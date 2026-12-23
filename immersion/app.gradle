@@ -33,6 +33,44 @@ abstract class RenameStrings extends DefaultTask {
     }
 }
 
+/**
+ * NewTube's layouts and styles that ask for Android's own font, asking for the app's instead: they win
+ * over the originals, so none of those need a change.
+ */
+abstract class OwnFont extends DefaultTask {
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getSources()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutput()
+
+    static String changed(String xml) {
+        xml.replace('"sans-serif-medium"', '"@font/zen_maru_bold"').replace('"sans-serif"', '"@font/kikitori"')
+            .replace('>sans-serif-medium<', '>@font/zen_maru_bold<').replace('>sans-serif<', '>@font/kikitori<')
+    }
+
+    @TaskAction
+    void change() {
+        def root = output.get().asFile
+        root.deleteDir()
+        def styles = []
+        sources.files.sort { it.path }.each { file ->
+            def xml = file.getText('UTF-8')
+            if (file.parentFile.name == 'values') {
+                styles += (xml =~ /(?s)<style\s[^>]*[^\/]>.*?<\/style>/).collect { it }.findAll { changed(it) != it }.collect { changed(it) }
+            } else if (changed(xml) != xml) {
+                def target = new File(root, "${file.parentFile.name}/${file.name}")
+                target.parentFile.mkdirs()
+                target.setText(changed(xml), 'UTF-8')
+            }
+        }
+        def target = new File(root, 'values/own_font_styles.xml')
+        target.parentFile.mkdirs()
+        target.setText('<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://schemas.android.com/tools">\n    ' + styles.join('\n    ') + '\n</resources>\n', 'UTF-8')
+    }
+}
+
 android {
     productFlavors {
         stmobile {
@@ -64,6 +102,10 @@ androidComponents {
             strings.from(fileTree('src/stmobile/res') { include 'values*/strings*.xml' })
         }
         variant.sources.res?.addGeneratedSourceDirectory(task) { it.output }
+        def fonts = tasks.register("ownFont${variant.name.capitalize()}", OwnFont) {
+            sources.from(fileTree('src/stmobile/res') { include 'layout*/*.xml', 'values/styles_mobile.xml' })
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(fonts) { it.output }
     }
 }
 

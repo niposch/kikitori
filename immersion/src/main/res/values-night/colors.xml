@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="kikitori_paper">#1C1510</color>
+    <color name="kikitori_card">#33281D</color>
+    <color name="kikitori_ink">#FFF3D6</color>
+    <color name="kikitori_sub">#C9B99F</color>
+    <color name="kikitori_line">#3D3125</color>
+    <color name="kikitori_teal">#12403F</color>
+    <color name="kikitori_teal_soft">#1C5A57</color>
+    <color name="kikitori_wire">#0E0A07</color>
+    <color name="kikitori_blue">#8FC1FF</color>
+    <color name="kikitori_on_blue">#1C1510</color>
+    <color name="kikitori_picked">#6B4A0E</color>
+</resources>

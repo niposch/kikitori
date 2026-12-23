@@ -6,7 +6,10 @@
     <string name="immersion_is_on">Immersion on</string>
     <string name="immersion_is_off">Immersion off</string>
     <string name="immersion_previous">Previous line</string>
-    <string name="immersion_replay">Say this line again</string>
+    <string name="immersion_play">Play</string>
+    <string name="immersion_pause">Pause</string>
+    <string name="immersion_play_from">Play from %1$s</string>
+    <string name="immersion_after_play">Play on after a line</string>
     <string name="immersion_next">Next line</string>
     <string name="immersion_close">Close the transcript</string>
     <string name="immersion_open">Transcript</string>
@@ -14,10 +17,10 @@
     <string name="immersion_more">Immersion settings</string>
     <string name="immersion_auto_pause">Pause after line</string>
     <string name="immersion_repeat">Repeat line</string>
-    <string name="immersion_gaps">Gaps</string>
-    <string name="immersion_gaps_play">Gaps: play</string>
-    <string name="immersion_gaps_fast">Gaps: fast</string>
-    <string name="immersion_gaps_skip">Gaps: skip</string>
+    <string name="immersion_gaps">Between lines</string>
+    <string name="immersion_gaps_play">Play</string>
+    <string name="immersion_gaps_fast">Fast</string>
+    <string name="immersion_gaps_skip">Skip</string>
     <string name="immersion_second_off">Translation: off</string>
     <string name="immersion_second_blurred">Translation: blurred</string>
     <string name="immersion_second_shown">Translation: shown</string>

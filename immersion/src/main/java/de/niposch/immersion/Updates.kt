@@ -47,7 +47,7 @@ internal object UpdateDialog {
             .setPositiveButton(button) { _, _ -> if (own) Updates.openKikitori(activity) else Updates.openYomitori(activity, yomitori) }
             .setNegativeButton(R.string.immersion_not_now) { _, _ -> onStay() }
             .setOnCancelListener { onStay() }
-            .show()
+            .showRounded(activity)
     }
 }
 

@@ -51,6 +51,13 @@ separately from their code, and NewTube uses it under those terms:
 > paid tiers, or other commercial monetization without re-evaluating these
 > licenses.
 
+## Font
+
+- **Zen Maru Gothic** (`immersion/src/main/res/font/zen_maru_*.ttf`) — Copyright 2021 The Zen Maru Gothic
+  Project Authors (https://github.com/googlefonts/zen-marugothic), **SIL Open Font License 1.1**. Changed:
+  only its letters, with other line heights and digit widths (`immersion/make-font.py`). The license is in
+  the app and in [`ZenMaruGothic.txt`](immersion/src/main/assets/licenses/ZenMaruGothic.txt).
+
 ## Bundled / vendored code
 
 - **DoubleTapPlayerView** (`doubletapplayerview-media3/`) — © Vincent Kammerer,

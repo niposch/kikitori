@@ -922,7 +922,7 @@ public class MobilePlaybackActivity extends MobileActivity
         // Manual previous/next skip (auto-advance already handled by the controllers).
         if (mPrevButton != null) {
             mPrevButton.setOnClickListener(v -> {
-                if (mPresenter != null) {
+                if (mPresenter != null && !de.niposch.immersion.Immersion.step(-1)) { // IMMERSION: a line back
                     mPresenter.onPreviousClicked();
                 }
                 armAutoHide();
@@ -930,7 +930,7 @@ public class MobilePlaybackActivity extends MobileActivity
         }
         if (mNextButton != null) {
             mNextButton.setOnClickListener(v -> {
-                if (mPresenter != null) {
+                if (mPresenter != null && !de.niposch.immersion.Immersion.step(1)) { // IMMERSION: a line on
                     mPresenter.onNextClicked();
                 }
                 armAutoHide();

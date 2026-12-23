@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The top bar: a band of colour, and along its lower edge the wire the bird sits on -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape><solid android:color="@color/kikitori_teal" /></shape></item>
+    <item android:height="3dp" android:gravity="bottom"><shape><solid android:color="@color/kikitori_wire" /></shape></item>
+</layer-list>

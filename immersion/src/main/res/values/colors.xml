@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kikitori's own colours, those of its website; app-res hands them to NewTube's screens. Night has its own -->
+<resources>
+    <color name="kikitori_paper">#FFFDF6</color>
+    <color name="kikitori_card">#FFF1CF</color>
+    <color name="kikitori_ink">#2B2118</color>
+    <color name="kikitori_sub">#6B5B4B</color>
+    <color name="kikitori_line">#EADFC6</color>
+    <color name="kikitori_teal">#8FD6CC</color>
+    <color name="kikitori_teal_soft">#B9E8E1</color>
+    <color name="kikitori_wire">#2B2118</color>
+    <color name="kikitori_blue">#1F5AA6</color>
+    <color name="kikitori_on_blue">#FFF6E0</color>
+    <color name="kikitori_picked">#FFD978</color>
+    <!-- The same by day and by night -->
+    <color name="kikitori_yellow">#FFC43D</color>
+    <color name="kikitori_on_yellow">#2B2118</color>
+</resources>

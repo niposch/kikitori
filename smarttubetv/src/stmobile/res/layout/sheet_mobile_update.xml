@@ -74,7 +74,7 @@
         android:layout_marginHorizontal="20dp"
         android:layout_marginTop="20dp"
         android:visibility="gone"
-        app:indicatorColor="@color/mobile_color_progress"
+        app:indicatorColor="@color/mobile_color_link"
         app:trackColor="@color/mobile_color_track"
         app:trackCornerRadius="2dp"
         app:trackThickness="4dp"

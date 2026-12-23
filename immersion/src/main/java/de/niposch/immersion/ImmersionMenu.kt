@@ -16,6 +16,7 @@ import java.util.Locale
 /** The immersion mode's settings, over the player or the app's own settings. */
 internal object ImmersionMenu {
     fun show(activity: Activity, settings: Settings, video: String?, onLanguages: () -> Unit = {}, onLook: () -> Unit = {}, onOffset: () -> Unit = {}) {
+        val colors = Colors(activity)
         val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(12), dp(24), 0) }
         fun label(text: Int) = box.addView(TextView(activity).apply { setText(text); textSize = 13f; setPadding(0, box.dp(14), 0, box.dp(2)) })
         fun switch(text: Int, on: Boolean, set: (Boolean) -> Unit) = box.addView(Switch(activity).apply {
@@ -41,6 +42,18 @@ internal object ImmersionMenu {
                 }
             })
         }
+        /** One of a few, all to be seen */
+        fun choice(text: Int, names: List<Int>, now: Int, set: (Int) -> Unit) {
+            label(text)
+            val chips = names.map { Chip(activity, colors).apply { setText(it) } }
+            chips.forEachIndexed { i, chip ->
+                chip.on(i == now)
+                chip.setOnClickListener { set(i); chips.forEach { it.on(it === chip) } }
+            }
+            box.addView(LinearLayout(activity).apply {
+                for (chip in chips) addView(chip, LinearLayout.LayoutParams(0, box.dp(40), 1f).apply { marginEnd = box.dp(8) })
+            })
+        }
         /** A value with a button on either side */
         fun stepper(text: Int, steps: List<Pair<String, () -> Unit>>, value: () -> String) {
             label(text)
@@ -51,7 +64,7 @@ internal object ImmersionMenu {
                     this.text = name
                     textSize = 16f
                     gravity = Gravity.CENTER
-                    setTextColor(0xFF3EA6FF.toInt())
+                    setTextColor(colors.blue)
                     setOnClickListener { action(); shown.text = value() }
                 }, LinearLayout.LayoutParams(0, box.dp(48), 1f))
                 steps.take(steps.size / 2).forEach { button(it.first, it.second) }
@@ -64,6 +77,7 @@ internal object ImmersionMenu {
         language(R.string.immersion_learning, settings.learning) { settings.learning = it }
         language(R.string.immersion_translation_language, settings.translation) { settings.translation = it }
         switch(R.string.immersion_resume, settings.resume) { settings.resume = it }
+        choice(R.string.immersion_gaps, listOf(R.string.immersion_gaps_play, R.string.immersion_gaps_fast, R.string.immersion_gaps_skip), settings.gaps.ordinal) { settings.gaps = Gaps.entries[it]; onLook() }
         fun size(by: Float): () -> Unit = { settings.textScale = (settings.textScale + by).coerceIn(0.7f, 2f); onLook() }
         stepper(R.string.immersion_text_size, listOf("−" to size(-0.1f), "+" to size(0.1f))) { "%d %%".format(Math.round(settings.textScale * 100)) }
         if (video != null) {
@@ -74,6 +88,6 @@ internal object ImmersionMenu {
             .setTitle(R.string.immersion_title)
             .setView(ScrollView(activity).apply { addView(box) })
             .setPositiveButton(R.string.immersion_done, null)
-            .show()
+            .showRounded(activity)
     }
 }

@@ -15,6 +15,15 @@
     the system windows (solid app-colored status/nav bars), so this layout never renders
     under the bars regardless of what the player did to the display in between. -->
 
+    <!-- IMMERSION: the band behind the top bar, with the wire the bird sits on -->
+    <View
+        android:layout_width="0dp"
+        android:layout_height="@dimen/mobile_title_bar_height"
+        android:background="@drawable/kikitori_band"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <!-- NEWTUBE(you-subscreen): back arrow shown (with the section's name in the title bar) only
          while a section opened from a You row is on screen - BrowseTopBar. GONE otherwise, and a
          GONE view collapses to a point at the start, so the wordmark keeps its 16dp inset. -->
@@ -35,11 +44,11 @@
         android:id="@+id/mobile_title_bar"
         android:layout_width="0dp"
         android:layout_height="@dimen/mobile_title_bar_height"
-        android:background="?attr/newtubeColorBackground"
         android:ellipsize="end"
         android:gravity="center_vertical|start"
         android:maxLines="1"
-        android:paddingStart="16dp"
+        android:paddingStart="60dp"
+        android:paddingBottom="3dp"
         android:text="@string/app_name"
         android:textColor="@color/mobile_color_on_surface"
         android:textSize="22sp"
@@ -47,6 +56,18 @@
         app:layout_constraintEnd_toStartOf="@id/mobile_cast_button"
         app:layout_constraintStart_toEndOf="@id/mobile_title_back"
         app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- IMMERSION: beside the wordmark; BrowseTopBar hides it where the back arrow is -->
+    <ImageView
+        android:id="@+id/kikitori_bird"
+        android:layout_width="36dp"
+        android:layout_height="32dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginBottom="2dp"
+        android:contentDescription="@null"
+        android:src="@drawable/kikitori_bird"
+        app:layout_constraintBottom_toBottomOf="@id/mobile_title_bar"
+        app:layout_constraintStart_toStartOf="parent" />
 
     <!-- Cast picker entry on the home feed, like the official app's top bar. Tinted with the
          accent while a session is connected (MobileBrowseActivity.updateCastIconTint). -->
@@ -350,6 +371,8 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:background="?attr/newtubeColorBackground"
+        android:minHeight="48dp"
+        app:itemActiveIndicatorStyle="@style/KikitoriNavIndicator"
         app:itemIconSize="24dp"
         app:itemIconTint="@color/mobile_bottom_nav_item"
         app:itemTextAppearanceActive="@style/MobileBottomNavText"
@@ -357,7 +380,7 @@
         app:itemTextAppearanceInactive="@style/MobileBottomNavText"
         app:paddingBottomSystemWindowInsets="true"
         app:itemTextColor="@color/mobile_bottom_nav_item"
-        app:labelVisibilityMode="labeled"
+        app:labelVisibilityMode="unlabeled"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />

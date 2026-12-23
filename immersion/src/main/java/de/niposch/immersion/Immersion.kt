@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.Application
 import android.content.ComponentCallbacks
 import android.content.res.Configuration
+import android.graphics.Canvas
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -54,6 +56,19 @@ object Immersion {
         session?.open(info)
     }
 
+    /** The player's previous and next: whether the mode went a line back or on instead */
+    @JvmStatic
+    fun step(by: Int): Boolean = session?.step(by) ?: false
+
+    /** The status bar over the home screen in the colour of the top bar below it. Again whenever the app has set its own */
+    @JvmStatic
+    fun colourStatusBar(activity: Activity) {
+        val colour = activity.getColor(R.color.kikitori_teal)
+        @Suppress("DEPRECATION")
+        activity.window.statusBarColor = colour // has no effect since Android 15, where the screen itself is behind the bar
+        activity.findViewById<View>(android.R.id.content)?.let { if (it.background !is AboveContent) it.background = AboveContent(it, colour) }
+    }
+
     /** The player's audio output, listened in on for the lines' audio */
     @JvmStatic
     fun tap(output: AudioSink?): AudioSink? = output?.let { TappedAudioSink(it) { playing -> sink = playing } }
@@ -64,6 +79,16 @@ object Immersion {
     /** Where the update sheet's release notes are */
     @JvmStatic
     fun releasePage(version: String) = "${Updates.KIKITORI}/releases/tag/kikitori-$version"
+
+    /** Fills only the space a view keeps free above its content */
+    private class AboveContent(private val view: View, colour: Int) : ColorDrawable(colour) {
+        override fun draw(canvas: Canvas) {
+            canvas.save()
+            canvas.clipRect(0, 0, view.width, view.paddingTop)
+            super.draw(canvas)
+            canvas.restore()
+        }
+    }
 
     private val turned = object : ComponentCallbacks {
         // After the screen has laid itself out for it

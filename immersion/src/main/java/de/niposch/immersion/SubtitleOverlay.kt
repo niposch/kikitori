@@ -16,26 +16,16 @@ internal class SubtitleOverlay(context: Context, private val session: ImmersionS
     private val line = CueTextView(context).apply {
         setTextColor(white)
         gravity = Gravity.CENTER
-        setBackgroundColor(0xB0000000.toInt())
+        background = rounded(0xB01C1510.toInt(), dp(12))
         setPadding(dp(10), dp(4), dp(10), dp(4))
         onFling = { next -> session.stepLine(if (next) 1 else -1) }
     }
     private val translation = CueTextView(context).apply {
         setTextColor(0xFFE0E0E0.toInt())
         gravity = Gravity.CENTER
-        setBackgroundColor(0x90000000.toInt())
+        background = rounded(0x901C1510.toInt(), dp(10))
         setPadding(dp(10), dp(2), dp(10), dp(2))
         setOnClickListener { revealed = !revealed; blur(!revealed && session.settings.second == Second.BLURRED) }
-    }
-    /** In full screen only: the small video has no room beside the player's own, and the transcript there has them */
-    private val steps = LinearLayout(context).apply {
-        gravity = Gravity.CENTER
-        setBackgroundColor(0x90000000.toInt())
-        addView(iconButton(context, R.drawable.immersion_previous, R.string.immersion_previous, white) { session.stepLine(-1) })
-        addView(iconButton(context, R.drawable.immersion_replay, R.string.immersion_replay, white) { session.stepLine(0) })
-        addView(iconButton(context, R.drawable.immersion_next, R.string.immersion_next, white) { session.stepLine(1) })
-        addView(iconButton(context, R.drawable.immersion_transcript, R.string.immersion_open, white) { session.toggleSidePanel() })
-        addView(iconButton(context, R.drawable.immersion_more, R.string.immersion_more, white) { session.showMenu() })
     }
     /** For a video without lines, or one wonders where all this is. Only with the player's own buttons: people watch other videos too */
     private val hint = TextView(context).apply {
@@ -47,8 +37,7 @@ internal class SubtitleOverlay(context: Context, private val session: ImmersionS
     private val column = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
-        // The buttons last: they stay where they are however long the line is
-        for (view in listOf(line, translation, steps, hint)) addView(view, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(3) })
+        for (view in listOf(line, translation, hint)) addView(view, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(3) })
     }
     private var revealed = false
     private var shown = -2
@@ -60,7 +49,6 @@ internal class SubtitleOverlay(context: Context, private val session: ImmersionS
     /** [controls]: the player's own buttons are up, and the text moves out of their way */
     fun show(index: Int, controls: Boolean, again: Boolean = false) {
         val cue = session.track?.cues?.getOrNull(index)
-        steps.visibility = if (controls && session.fullScreen && session.track != null) View.VISIBLE else View.GONE
         hint.visibility = if (controls && session.lacking) View.VISIBLE else View.GONE
         if (session.lacking) hint.text = context.getString(R.string.immersion_lacking, Locale(session.settings.learning).displayLanguage)
         column.translationY = -(if (controls) dp(56) else dp(12)).toFloat()

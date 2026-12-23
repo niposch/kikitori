@@ -37,6 +37,7 @@ final class BrowseTopBar {
      */
     void show(boolean subScreen, CharSequence title) {
         mBack.setVisibility(subScreen ? View.VISIBLE : View.GONE);
+        mTitle.getRootView().findViewById(R.id.kikitori_bird).setVisibility(subScreen ? View.GONE : View.VISIBLE); // IMMERSION
         mTitle.setText(subScreen && title != null && title.length() > 0
                 ? title : mTitle.getContext().getString(R.string.app_name));
         mTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, subScreen ? SUBSCREEN_TITLE_SP : WORDMARK_SP);
