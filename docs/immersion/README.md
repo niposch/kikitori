@@ -9,6 +9,7 @@ NewTube for learning a language from videos, and the sister app of Yomitori, the
 **Lines.** The learning language's captions, by people if there are any, else YouTube's automatic ones (the panel says which).
 - Tap a character to look its word up, hold a line to join it with others for one lookup, tap beside the text in the transcript to play from there.
 - In portrait the transcript is under the video; ✕ closes it, *Transcript* opens it.
+- A video without lines in the language plays as in NewTube. A small line with the player's buttons says there are none, and opens the settings.
 - In full screen, the button with the lines on it opens the transcript beside the video, which makes room. It's off to start with, and stays as you left it. Its button shows with the player's own.
 - Previous, again and next line.
 

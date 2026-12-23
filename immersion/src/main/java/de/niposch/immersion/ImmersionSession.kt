@@ -145,6 +145,7 @@ internal class ImmersionSession(
         Log.d(TAG, "video ${info.videoId}: ${info.subtitles?.size ?: 0} caption tracks, ${settings.learning}: ${source?.let { if (it.automatic) "automatic" else "by people" } ?: "none"}")
         panels.forEach { it.showTrack(activity.getString(R.string.immersion_loading)) }
         available = source != null
+        lacking = source == null && settings.enabled && !info.isLive
         place()
         if (source == null) return
         worker.execute {
@@ -166,6 +167,9 @@ internal class ImmersionSession(
     }
 
     private var available = false
+    /** The video has no lines in the language being learned */
+    var lacking = false
+        private set
     private var untranslated = false // YouTube refused its translation
 
     /** What's above the lines: whether people wrote them, or how many are held together */
@@ -202,7 +206,7 @@ internal class ImmersionSession(
 
     private fun follow() {
         catchUp?.let { return it.step() }
-        val track = track ?: return
+        val track = track ?: return if (lacking) overlay.show(-1, controlsShown()) else Unit
         if (!resumed) return slowDown()
         if (player.isPlaying) {
             val now = lineTime()
@@ -314,7 +318,7 @@ internal class ImmersionSession(
         placeBeside(available && fullScreen && settings.sidePanelOpen && !small)
         below.visibility = if (panelShown) View.VISIBLE else View.GONE
         opener.visibility = if (available && portrait && !settings.panelOpen && !small) View.VISIBLE else View.GONE
-        overlay.visibility = if (track != null && !panelShown && !small) View.VISIBLE else View.GONE
+        overlay.visibility = if ((track != null || lacking) && !panelShown && !small) View.VISIBLE else View.GONE
         // A hidden list can't scroll: once it has its size, to the line being said
         for (panel in panels - shownBefore) if (panel.visibility == View.VISIBLE) panel.post { panel.nowFollow() }
         // The app's own subtitles only where these aren't; its visibility is the app's to set

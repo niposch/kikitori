@@ -6,6 +6,8 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.TextView
+import java.util.Locale
 
 /** The line being said over the video, while the transcript isn't there to show it. Only the text itself takes touches. */
 @SuppressLint("ViewConstructor")
@@ -35,11 +37,18 @@ internal class SubtitleOverlay(context: Context, private val session: ImmersionS
         addView(iconButton(context, R.drawable.immersion_transcript, R.string.immersion_open, white) { session.toggleSidePanel() })
         addView(iconButton(context, R.drawable.immersion_more, R.string.immersion_more, white) { session.showMenu() })
     }
+    /** For a video without lines, or one wonders where all this is. Only with the player's own buttons: people watch other videos too */
+    private val hint = TextView(context).apply {
+        setTextColor(0xB3FFFFFF.toInt())
+        textSize = 12f
+        setPadding(dp(12), dp(6), dp(12), dp(6))
+        setOnClickListener { session.showMenu() }
+    }
     private val column = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
         // The buttons last: they stay where they are however long the line is
-        for (view in listOf(line, translation, steps)) addView(view, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(3) })
+        for (view in listOf(line, translation, steps, hint)) addView(view, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(3) })
     }
     private var revealed = false
     private var shown = -2
@@ -52,6 +61,8 @@ internal class SubtitleOverlay(context: Context, private val session: ImmersionS
     fun show(index: Int, controls: Boolean, again: Boolean = false) {
         val cue = session.track?.cues?.getOrNull(index)
         steps.visibility = if (controls && session.fullScreen && session.track != null) View.VISIBLE else View.GONE
+        hint.visibility = if (controls && session.lacking) View.VISIBLE else View.GONE
+        if (session.lacking) hint.text = context.getString(R.string.immersion_lacking, Locale(session.settings.learning).displayLanguage)
         column.translationY = -(if (controls) dp(56) else dp(12)).toFloat()
         if (index == shown && !again) return
         shown = index

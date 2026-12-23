@@ -8,6 +8,7 @@
     <string name="immersion_next">Next line</string>
     <string name="immersion_close">Close the transcript</string>
     <string name="immersion_open">Transcript</string>
+    <string name="immersion_lacking">No %1$s subtitles</string>
     <string name="immersion_more">Immersion settings</string>
     <string name="immersion_auto_pause">Pause after line</string>
     <string name="immersion_repeat">Repeat line</string>
