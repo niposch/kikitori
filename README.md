@@ -65,7 +65,7 @@ The signing certificate's SHA-256 is `f6c41a825f8309b934265c5e59a6efd6aed7e29492
 
 ## What leaves your phone
 
-Kikitori has no server and collects nothing. It talks to YouTube, to the community services you leave on (SponsorBlock, DeArrow, Return YouTube Dislike) and to GitHub for updates. When you look a word up, the line, the video's title and link, the frame and the line's sound go to Yomitori on the same phone. [More](PRIVACY.md)
+Kikitori has no server and collects nothing. It talks to YouTube, to the community services you leave on (SponsorBlock, DeArrow, Return YouTube Dislike) and to GitHub for updates. When you look a word up, the line, the video's title and link, the frame and the line's sound go to Yomitori on the same phone. If YouTube doesn't give a translation, Yomitori translates the lines, on the phone too. [More](PRIVACY.md)
 
 ## Build it
 

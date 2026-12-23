@@ -6,6 +6,9 @@ Kikitori's own versions. What it takes over from NewTube is in [NewTube's change
 
 - The first start asks which language you're learning and which you speak, and checks that Yomitori is ready to look words up. *Settings → Immersion → Set up again* brings it back
 - Words in a language Yomitori doesn't know go to another dictionary app, instead of to Yomitori
+- If YouTube refuses to translate the subtitles, Kikitori asks again, then has Yomitori translate Japanese ones on the phone
+- Automatic subtitles in languages with spaces no longer lose one between two lines
+- Greek, Ukrainian and Czech can be picked too, and translations into Chinese work
 
 ## 1.1.0
 

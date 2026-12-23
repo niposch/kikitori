@@ -67,7 +67,9 @@ turn the automatic checks off in Settings → About.
 When you tap a word in a subtitle, Kikitori hands it to a dictionary app on the
 same device. Yomitori (`de.niposch.yomitori`) gets the subtitle line, the video's
 title, link and position, the picture on screen and the sound of that line, for a
-flashcard. Any other dictionary app you choose gets only the word. What that app
+flashcard. Any other dictionary app you choose gets only the word. If YouTube doesn't give
+a translation, the subtitles go to Yomitori too, which translates them on the
+device. What that app
 does with it is up to that app and its own policy. Kikitori keeps the last few
 seconds of sound in memory for this, and doesn't record the microphone.
 
