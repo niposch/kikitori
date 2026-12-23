@@ -39,6 +39,7 @@ internal class SubtitleOverlay(context: Context, private val session: ImmersionS
         gravity = Gravity.CENTER_HORIZONTAL
         for (view in listOf(line, translation, hint)) addView(view, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(3) })
     }
+    private var translated = ""
     private var revealed = false
     private var shown = -2
 
@@ -52,12 +53,12 @@ internal class SubtitleOverlay(context: Context, private val session: ImmersionS
         hint.visibility = if (controls && session.lacking) View.VISIBLE else View.GONE
         if (session.lacking) hint.text = context.getString(R.string.immersion_lacking, Locale(session.settings.learning).displayLanguage)
         column.translationY = -(if (controls) dp(56) else dp(12)).toFloat()
-        if (index == shown && !again) return
+        if (index == shown && !again) return showTranslation(controls)
         shown = index
         revealed = false
         line.visibility = if (cue == null) View.GONE else View.VISIBLE
-        val translated = if (cue == null || session.settings.second == Second.OFF) "" else session.translationOf(cue)
-        translation.visibility = if (translated.isEmpty()) View.GONE else View.VISIBLE
+        translated = if (cue == null || session.settings.second == Second.OFF) "" else session.translationOf(cue)
+        showTranslation(controls)
         if (cue == null) return
         // YouTube's way: in proportion to the video, so small in portrait and bigger in landscape
         val video = minOf(height.toFloat(), width * 9f / 16)
@@ -68,5 +69,10 @@ internal class SubtitleOverlay(context: Context, private val session: ImmersionS
         translation.textSize = size * 0.75f
         translation.text = translated
         translation.blur(session.settings.second == Second.BLURRED)
+    }
+
+    /** In portrait there's no room for both lines under the player's buttons */
+    private fun showTranslation(controls: Boolean) {
+        translation.visibility = if (translated.isEmpty() || controls && height < dp(300)) View.GONE else View.VISIBLE
     }
 }
