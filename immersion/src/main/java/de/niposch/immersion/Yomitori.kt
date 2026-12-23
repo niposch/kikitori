@@ -23,6 +23,9 @@ internal class Yomitori(val component: ComponentName, newest: Int?, oldest: Int?
     /** Whether it can look up words of [language] (ja, or ja-JP) */
     fun knows(language: String) = language.substringBefore('-').lowercase() in languages
 
+    /** Whether it has other languages than Japanese to set up */
+    val hasLanguages get() = languages != SINCE_EVER
+
     enum class Dictionary { THERE, COMING, MISSING }
 
     /**

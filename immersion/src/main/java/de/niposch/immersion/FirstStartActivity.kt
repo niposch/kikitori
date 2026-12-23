@@ -144,7 +144,7 @@ class FirstStartActivity : Activity() {
                     page.postDelayed({ if (question == asked) askYomitori(yomitori, language, again = true) }, AGAIN_MS)
                 } else if (dictionary == Yomitori.Dictionary.MISSING) {
                     missing(R.string.first_empty, R.string.first_empty_text, R.string.first_open_yomitori) {
-                        packageManager.getLaunchIntentForPackage(yomitori.component.packageName)?.let(::startActivity)
+                        Lookup.setUp(this, yomitori, language)
                     }
                 } else {
                     start(getString(if (dictionary == Yomitori.Dictionary.THERE) R.string.first_ready else R.string.first_installed))
