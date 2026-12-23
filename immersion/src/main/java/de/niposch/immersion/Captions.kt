@@ -128,6 +128,9 @@ object Captions {
         }
         words.forEachIndexed { i, word ->
             if (text.isEmpty()) start = word.startMs
+            // YouTube's next line begins without the space that's before every other word
+            val last = text.lastOrNull()
+            if (last != null && word.first && !last.isWhitespace() && !word.text.first().isWhitespace() && !(isCjk(last) && isCjk(word.text.first()))) text.append(' ')
             text.append(word.text)
             val next = words.getOrNull(i + 1)
             if (next == null) return@forEachIndexed flush(minOf(word.lineEndMs, word.startMs + LAST_WORD_MS))
@@ -160,7 +163,8 @@ object Captions {
 
     fun isCjk(c: Char) = c in '\u3000'..'\u30FF' || c in '\u3400'..'\u9FFF' || c in '\uF900'..'\uFAFF' || c in '\uFF00'..'\uFFEF'
 
-    private val NOISE = Regex("[\\[［(（](音楽|拍手|笑い|笑|Music|Applause|Laughter)[]］)）]", RegexOption.IGNORE_CASE)
+    /** What's heard besides words, in brackets, in whichever language: [音楽], [Música], [Applaus] */
+    private val NOISE = Regex("[\\[［(（][^\\[\\]［］()（）]{1,30}[]］)）]")
     private const val SENTENCE_ENDS = "。！？!?.…♪"
     private const val SPEAKER_STARTS = "-－–—（([［「『＞>♪・"
     private const val DIRECTLY_MS = 50L

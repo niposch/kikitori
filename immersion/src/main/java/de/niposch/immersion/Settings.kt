@@ -58,7 +58,7 @@ class Settings(context: Context) {
     }
 
     companion object {
-        val LANGUAGES = listOf("ja", "en", "de", "es", "fr", "it", "pt", "nl", "pl", "ru", "ko", "zh", "vi", "id", "tr", "ar", "hi", "sv")
+        val LANGUAGES = listOf("ja", "en", "de", "es", "fr", "it", "pt", "nl", "pl", "ru", "ko", "zh", "vi", "id", "tr", "ar", "hi", "sv", "el", "uk", "cs")
 
         fun nameOf(language: String): String = Locale(language.substringBefore('-')).run { getDisplayLanguage(Locale.getDefault()).replaceFirstChar { it.titlecase(Locale.getDefault()) } }
 

@@ -19,7 +19,8 @@ object CaptionLoader {
     fun pickTranslation(subtitles: List<MediaSubtitle>?, original: Source, language: String): Source? {
         if (original.language.isLanguage(language)) return null
         pick(subtitles, language)?.takeUnless { it.automatic }?.let { return it }
-        return Source(original.url + "&tlang=" + language, language, original.automatic)
+        // It translates into Chinese only by its script
+        return Source(original.url + "&tlang=" + (if (language == "zh") "zh-Hans" else language), language, original.automatic)
     }
 
     fun load(source: Source): Track {
