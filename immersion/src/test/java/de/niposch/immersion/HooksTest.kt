@@ -28,6 +28,11 @@ class HooksTest {
 
     @Test fun thePlayersPreviousAndNextGoByLines() = assertEquals(2, hooks("$app/ui/playback/MobilePlaybackActivity.java", "Immersion.step("))
 
+    @Test fun soDoHeadphonesAndTheNotification() = assertEquals(2, hooks("$app/ui/playback/MobilePlaybackService.java", "Immersion.stepInFront("))
+
+    /** How the session tells full screen, whichever way the screen is; the other place is picture-in-picture */
+    @Test fun fullScreenIsAVideoAsHighAsTheScreen() = assertEquals(2, hooks("$app/ui/playback/MobilePlaybackActivity.java", "lp.height = LinearLayout.LayoutParams.MATCH_PARENT;"))
+
     /** Found by name, and what's missing is silently left alone */
     @Test fun thePlayersButtonsHaveTheirNames() {
         val layout = File(root, "smarttubetv/src/stmobile/res/layout/activity_mobile_playback.xml").readText()

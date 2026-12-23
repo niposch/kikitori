@@ -27,12 +27,13 @@ internal class SubtitleOverlay(context: Context, private val session: ImmersionS
         setPadding(dp(10), dp(2), dp(10), dp(2))
         setOnClickListener { revealed = !revealed; blur(!revealed && session.settings.second == Second.BLURRED) }
     }
-    /** For a video without lines, or one wonders where all this is. Only with the player's own buttons: people watch other videos too */
+    /** For a video without lines, or one wonders where all this is. Only with the player's own buttons, as people watch other videos too, but at first without them if the lines didn't load */
     private val hint = TextView(context).apply {
         setTextColor(0xB3FFFFFF.toInt())
         textSize = 12f
         setPadding(dp(12), dp(6), dp(12), dp(6))
-        setOnClickListener { session.showMenu() }
+        background = rounded(0x901C1510.toInt(), dp(10))
+        setOnClickListener { if (session.failed) session.retry() else session.showMenu() }
     }
     private val column = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -49,8 +50,9 @@ internal class SubtitleOverlay(context: Context, private val session: ImmersionS
     /** [controls]: the player's own buttons are up, and the text moves out of their way */
     fun show(index: Int, controls: Boolean, again: Boolean = false) {
         val cue = session.track?.cues?.getOrNull(index)
-        hint.visibility = if (controls && session.lacking) View.VISIBLE else View.GONE
-        if (session.lacking) hint.text = context.getString(R.string.immersion_lacking, Locale(session.settings.learning).displayLanguage)
+        hint.visibility = if (controls && session.lacking || session.failed && (controls || session.justFailed)) View.VISIBLE else View.GONE
+        if (session.failed) hint.setText(R.string.immersion_failed)
+        else if (session.lacking) hint.text = context.getString(R.string.immersion_lacking, Locale(session.settings.learning).displayLanguage)
         column.translationY = -(if (controls) dp(56) else dp(12)).toFloat()
         if (index == shown && !again) return
         shown = index

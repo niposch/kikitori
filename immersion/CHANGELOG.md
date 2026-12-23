@@ -2,6 +2,17 @@
 
 Kikitori's own versions. What it takes over from NewTube is in [NewTube's changelog](../CHANGELOG.md).
 
+## 1.1.0
+
+- Under the video, switch between its lines and its page; every video starts with the lines
+- The screen stays on for five minutes after a pause, to read
+- What comes after a line and the translation are in the settings too: hold the bird, also in full screen
+- After a lookup, the line starts again
+- Previous and next on headphones go by lines while the player is in front
+- Subtitles no longer vanish in full screen on an upright screen
+- If subtitles don't load, full screen says so; tap to try again
+- Translations are in the phone's language, unless you pick another
+
 ## 1.0.0
 
 The first release, on top of NewTube 1.17.2.

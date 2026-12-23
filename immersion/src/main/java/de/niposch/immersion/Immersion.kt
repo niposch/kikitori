@@ -60,6 +60,10 @@ object Immersion {
     @JvmStatic
     fun step(by: Int): Boolean = session?.step(by) ?: false
 
+    /** The same for headphones and the notification, which go by videos once the player isn't in front */
+    @JvmStatic
+    fun stepInFront(by: Int): Boolean = session?.let { it.inFront && it.step(by) } ?: false
+
     /** The status bar over the home screen in the colour of the top bar below it. Again whenever the app has set its own */
     @JvmStatic
     fun colourStatusBar(activity: Activity) {

@@ -9,7 +9,7 @@ import android.widget.LinearLayout
 /**
  * The player's own buttons, and what the immersion mode makes of them, so that there's each only once:
  * - the bird, before CC, turns the mode off and on; CC itself goes while there are lines;
- * - the one with the lines on it opens the transcript, and is there while that's closed;
+ * - the one with the lines on it opens the transcript beside the video in full screen, and is there while that's closed;
  * - previous and next go by lines (the app asks [Immersion.step]), and held, by videos;
  * - with the transcript open, those and play are at its foot instead.
  * Found by name, so a NewTube that names them otherwise only lacks these; the settings have the switch too.
@@ -29,7 +29,7 @@ internal class PlayerButtons(controls: View, private val session: ImmersionSessi
     var byVideos = false
         private set
 
-    private val transcript = button(controls) { session.openTranscript() }.apply {
+    private val transcript = button(controls) { session.toggleSidePanel() }.apply {
         setImageResource(R.drawable.immersion_transcript)
         contentDescription = context.getString(R.string.immersion_open)
         visibility = View.GONE

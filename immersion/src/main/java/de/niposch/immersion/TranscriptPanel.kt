@@ -18,11 +18,11 @@ import androidx.recyclerview.widget.LinearSmoothScroller
 import androidx.recyclerview.widget.RecyclerView
 
 /**
- * Under the video, in place of the page, or beside it in full screen ([dark], as the player is): every
- * line, the one being said marked, and at the foot the player's buttons, which aren't on the video then.
+ * Under the video, in place of the page, or beside it in full screen ([dark], as the player is), with
+ * its own buttons for the settings and to close it ([onClose]), which the tabs have otherwise: every line, the one being said marked, and at the foot the player's buttons, which aren't on the video then.
  */
 @SuppressLint("ViewConstructor", "NotifyDataSetChanged")
-internal class TranscriptPanel(context: Context, private val session: ImmersionSession, dark: Boolean, onClose: () -> Unit) : LinearLayout(context) {
+internal class TranscriptPanel(context: Context, private val session: ImmersionSession, dark: Boolean, onClose: (() -> Unit)? = null) : LinearLayout(context) {
     private val colors = Colors(context, dark)
 
     private val about = TextView(context).apply {
@@ -30,6 +30,7 @@ internal class TranscriptPanel(context: Context, private val session: ImmersionS
         setTextColor(colors.sub)
         gravity = Gravity.CENTER_VERTICAL
         maxLines = 2
+        minHeight = dp(32)
         setPadding(dp(16), 0, dp(8), 0)
         setOnClickListener { session.retry() }
     }
@@ -51,7 +52,9 @@ internal class TranscriptPanel(context: Context, private val session: ImmersionS
         setPadding(dp(8), 0, dp(8), dp(24))
         addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrollStateChanged(view: RecyclerView, state: Int) {
-                if (state == RecyclerView.SCROLL_STATE_DRAGGING) scrolledAt = SystemClock.uptimeMillis()
+                if (state != RecyclerView.SCROLL_STATE_DRAGGING) return
+                scrolledAt = SystemClock.uptimeMillis()
+                session.stayAwake()
             }
         })
     }
@@ -65,6 +68,7 @@ internal class TranscriptPanel(context: Context, private val session: ImmersionS
         isClickable = true // the page underneath gets no touches
         addView(LinearLayout(context).apply {
             addView(about, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+            if (onClose == null) return@apply
             addView(iconButton(context, R.drawable.immersion_more, R.string.immersion_more, colors.sub) { session.showMenu() }, LayoutParams(dp(48), dp(48)))
             addView(iconButton(context, R.drawable.immersion_close, R.string.immersion_close, colors.sub) { onClose() }, LayoutParams(dp(48), dp(48)))
         })

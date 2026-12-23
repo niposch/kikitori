@@ -226,13 +226,21 @@ public class MobilePlaybackService extends Service {
 
     private void skipToNext() {
         if (mPresenter != null) {
-            Utils.post(() -> mPresenter.onNextClicked());
+            Utils.post(() -> {
+                if (!de.niposch.immersion.Immersion.stepInFront(1)) { // IMMERSION: a line on
+                    mPresenter.onNextClicked();
+                }
+            });
         }
     }
 
     private void skipToPrevious() {
         if (mPresenter != null) {
-            Utils.post(() -> mPresenter.onPreviousClicked());
+            Utils.post(() -> {
+                if (!de.niposch.immersion.Immersion.stepInFront(-1)) { // IMMERSION: a line back
+                    mPresenter.onPreviousClicked();
+                }
+            });
         }
     }
 

@@ -1,6 +1,7 @@
 package de.niposch.immersion
 
 import android.content.Context
+import java.util.Locale
 
 /** How the translation under a line shows */
 enum class Second(internal val icon: Int, internal val label: Int) {
@@ -23,11 +24,11 @@ class Settings(context: Context) {
     var enabled by flag("enabled", true)
     var autoPause by flag("auto_pause", false)
     var resume by flag("resume_after_lookup", true)
-    var panelOpen by flag("panel_open", true)
     /** The transcript beside the video in full screen */
     var sidePanelOpen by flag("side_panel_open", false)
-    var learning by text("learning", "ja")
-    var translation by text("translation", "en")
+    var learning by text("learning") { "ja" }
+    /** The phone's language until another is picked */
+    var translation by text("translation") { translationFor(Locale.getDefault().language, learning) }
     var textScale: Float
         get() = prefs.getFloat("text_scale", 1f)
         set(value) = prefs.edit().putFloat("text_scale", value).apply()
@@ -47,12 +48,18 @@ class Settings(context: Context) {
         override fun setValue(thisRef: Settings, property: kotlin.reflect.KProperty<*>, value: Boolean) = prefs.edit().putBoolean(key, value).apply()
     }
 
-    private fun text(key: String, default: String) = object : kotlin.properties.ReadWriteProperty<Settings, String> {
-        override fun getValue(thisRef: Settings, property: kotlin.reflect.KProperty<*>) = prefs.getString(key, null) ?: default
+    private fun text(key: String, default: () -> String) = object : kotlin.properties.ReadWriteProperty<Settings, String> {
+        override fun getValue(thisRef: Settings, property: kotlin.reflect.KProperty<*>) = prefs.getString(key, null) ?: default()
         override fun setValue(thisRef: Settings, property: kotlin.reflect.KProperty<*>, value: String) = prefs.edit().putString(key, value).apply()
     }
 
     companion object {
         val LANGUAGES = listOf("ja", "en", "de", "es", "fr", "it", "pt", "nl", "pl", "ru", "ko", "zh", "vi", "id", "tr", "ar", "hi", "sv")
+
+        /** What to translate [learning] to on a phone in the language [phone]: English if that's no help */
+        internal fun translationFor(phone: String, learning: String): String {
+            val language = if (phone == "in") "id" else phone // Java's old code for Indonesian
+            return if (language in LANGUAGES && language != learning) language else "en"
+        }
     }
 }

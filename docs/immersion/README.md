@@ -8,12 +8,15 @@ NewTube for learning a language from videos, and the sister app of Yomitori, the
 
 **Lines.** The learning language's captions, by people if there are any, else YouTube's automatic ones (the panel says which).
 - Tap a character to look its word up, hold a line to join it with others for one lookup, tap beside the text in the transcript to play from there.
-- In portrait the transcript is under the video; ✕ closes it, the button with the lines on it among the player's own opens it.
+- Under the video are two tabs, its lines and NewTube's page about it. Every video starts with the lines.
 - A video without lines in the language plays as in NewTube. A small line with the player's buttons says there are none, and opens the settings.
-- In full screen, the same button opens the transcript beside the video, which makes room. It's off to start with, and stays as you left it.
-- Previous and next go by lines: back is the start of this line first, then the line before. Held, they go to the previous and next video.
+- If the lines don't load, that's said over the video too, and a tap tries again.
+- In full screen, the button with the lines on it opens the transcript beside the video, which makes room. An upright screen has none, so there it's only the line over the video. It's off to start with, and stays as you left it.
+- Previous and next go by lines: back is the start of this line first, then the line before. Held, they go to the previous and next video. Headphones and the notification do the same while the player is in front, else they go by videos.
+- After a lookup, the line starts again.
+- The screen stays on for five minutes after a pause.
 
-**Studying.** At the transcript's foot are the player's buttons, and on either side of them one that switches through what comes after a line (play on, pause, repeat it) and one for the translation (blurred until tapped, shown, off). ⋯ has the rest: the languages, whether the time between lines is played, fast (2×) or skipped, the text size and the timing of this video's lines.
+**Studying.** At the transcript's foot are the player's buttons, and on either side of them one that switches through what comes after a line (play on, pause, repeat it) and one for the translation (blurred until tapped, shown, off). ⋯, or the bird held, has both too, and the rest: the languages, whether the time between lines is played, fast (2×) or skipped, the text size and the timing of this video's lines.
 
 **Each button once.** While the transcript is open, previous, play and next are at its foot and not on the video too. While there are lines, CC is gone, as it would only show the same ones.
 
@@ -33,6 +36,7 @@ Everything is in `immersion/`, but for these hooks, each marked `IMMERSION`:
 | `player/Media3PlayerInitializer.java` | `Immersion.tap(…)` round the audio output, which keeps the last sound played |
 | `ui/playback/MobilePlaybackActivity.java` | `Immersion.attach(…)` once the player is there, `Immersion.detach(…)` as it goes |
 | `ui/playback/MobilePlaybackActivity.java` | `Immersion.step(…)` in the clicks on previous and next, which go to another video only if it says no |
+| `ui/playback/MobilePlaybackService.java` | `Immersion.stepInFront(…)`, the same for headphones and the notification |
 | `ui/playback/PlayerTimeBar.java` | Two colours |
 | `ui/browse/MobileBrowseActivity.java`, `BrowseTopBar.java`, `res/layout/activity_mobile_browse.xml` | The home screen's band with the bird, `Immersion.colourStatusBar(…)`, and the lower bar at the bottom without words |
 | `res/layout/sheet_mobile_update.xml` | One colour |
@@ -45,7 +49,9 @@ Submodules, strings and all other layouts of NewTube's are as they were. In the 
 
 What it relies on without a hook, so look here if something breaks after a merge:
 - the player's one media item, starting at 1,000,000 s of renderer time (ExoPlayer's constant): that's how a sound is matched to its place in the video;
-- the video area taking padding on its right, for the panel beside it;
+- the video area taking padding on its right, for the panel beside it, and the area under it on its top, for the tabs;
+- the video area being `MATCH_PARENT` high in full screen and picture-in-picture, and only then;
+- the app letting the screen go off in its own player listener, added before this one's;
 - the app setting its own speed again whenever a video buffers (`VideoStateController.onBuffering`): the fast mode sets its own again after that, but not while a finger holds the video at 2×.
 
 ## Taking in a new NewTube
@@ -96,7 +102,7 @@ After a breaking change, keep sending the old version too for a while (`OLDEST` 
 | `Captions`, `CaptionLoader` | YouTube's captions as lines, and which ones to take |
 | `LineFollower` | When to pause, repeat, hurry or skip |
 | `AudioTap` | The last sound played, and a line of it as an M4A |
-| `TranscriptPanel`, `SubtitleOverlay`, `CueTextView` | The transcript, the line over the video, a line whose characters can be tapped |
+| `TranscriptPanel`, `WatchTabs`, `SubtitleOverlay`, `CueTextView` | The transcript, the tabs above it, the line over the video, a line whose characters can be tapped |
 | `PlayerButtons` | The bird, and what becomes of the player's own buttons, which it finds by name |
 | `Lookup` | The intent to Yomitori (its `docs/lookup-intent.md`) and the provider for the files |
 | `Yomitori` | The Yomitori installed, and whether it and this app understand each other |

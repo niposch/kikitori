@@ -15,7 +15,8 @@ import java.util.Locale
 
 /** The immersion mode's settings, over the player or the app's own settings. */
 internal object ImmersionMenu {
-    fun show(activity: Activity, settings: Settings, video: String?, onLanguages: () -> Unit = {}, onLook: () -> Unit = {}, onOffset: () -> Unit = {}) {
+    /** [after] is what comes after a line, which only a player has */
+    fun show(activity: Activity, settings: Settings, video: String?, after: After? = null, onAfter: (After) -> Unit = {}, onLanguages: () -> Unit = {}, onLook: () -> Unit = {}, onOffset: () -> Unit = {}) {
         val colors = Colors(activity)
         val box = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(12), dp(24), 0) }
         fun label(text: Int) = box.addView(TextView(activity).apply { setText(text); textSize = 13f; setPadding(0, box.dp(14), 0, box.dp(2)) })
@@ -74,6 +75,8 @@ internal object ImmersionMenu {
         }
 
         switch(R.string.immersion_enabled, settings.enabled) { settings.enabled = it; onLanguages() }
+        if (after != null) choice(R.string.immersion_after, listOf(R.string.immersion_after_play_short, R.string.immersion_after_pause_short, R.string.immersion_after_repeat_short), after.ordinal) { onAfter(After.entries[it]) }
+        choice(R.string.immersion_second, listOf(R.string.immersion_second_off_short, R.string.immersion_second_blurred_short, R.string.immersion_second_shown_short), settings.second.ordinal) { settings.second = Second.entries[it]; onLook() }
         language(R.string.immersion_learning, settings.learning) { settings.learning = it }
         language(R.string.immersion_translation_language, settings.translation) { settings.translation = it }
         switch(R.string.immersion_resume, settings.resume) { settings.resume = it }

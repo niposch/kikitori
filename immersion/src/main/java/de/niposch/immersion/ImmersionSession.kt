@@ -13,6 +13,7 @@ import android.view.Gravity
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -56,16 +57,20 @@ internal class ImmersionSession(
     private var offset = 0L
     private var held = -1 // the line paused after, which stays on screen
     private var resumed = true
+    val inFront get() = resumed
     private var normalSpeed: Float? = null
     private var selected: IntRange? = null
     private var lookedUpWhilePlaying = false
+    private var lookedUpFrom: Long? = null // where the line begins that was being said then
     private var away = false // in the dictionary, to play on when back
     private var catchUp: CatchUp? = null
 
     private val screen = activity.findViewById<ViewGroup>(android.R.id.content)
     private val overlay = SubtitleOverlay(activity, this)
-    /** The transcript under the video in portrait, and beside it in full screen */
-    private val below = TranscriptPanel(activity, this, dark = false) { openPanel(false) }
+    /** The transcript under the video, on a tab next to the app's page, and beside it in full screen */
+    private val below = TranscriptPanel(activity, this, dark = false)
+    private val tabs = WatchTabs(activity, onPick = ::pickTab, onMore = ::showMenu)
+    private var linesPicked = true
     private val beside = TranscriptPanel(activity, this, dark = true) { toggleSidePanel() }
     private val panels = listOf(below, beside)
     private val buttons = PlayerButtons(controls, this)
@@ -89,10 +94,18 @@ internal class ImmersionSession(
         override fun onPlaybackStateChanged(state: Int) = showPlaying()
     }
 
+    /** Full screen isn't always a turned phone: an upright video fills an upright screen, and a tablet doesn't turn */
+    private val resized = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (fullScreen != placedFullScreen) main.post(::place) }
+    private var placedFullScreen = false
+
     init {
         videoArea.addView(still, FrameLayout.LayoutParams(-1, -1).apply { gravity = Gravity.CENTER })
         videoArea.addView(overlay, FrameLayout.LayoutParams(-1, -1))
         watchArea.addView(below, FrameLayout.LayoutParams(-1, -1))
+        // In the room that place() keeps free above the page
+        watchArea.clipToPadding = false
+        watchArea.addView(tabs, FrameLayout.LayoutParams(-1, tabs.dp(TABS_DP)).apply { topMargin = -tabs.dp(TABS_DP) })
+        videoArea.addOnLayoutChangeListener(resized)
         // Over the whole screen rather than in the video's box, whose swipes would take the list's
         screen.addView(beside, FrameLayout.LayoutParams(0, -1, Gravity.END))
         player.addListener(listener)
@@ -110,7 +123,10 @@ internal class ImmersionSession(
         stockSubtitles?.alpha = 1f
         buttons.remove()
         for (view in listOf(still, overlay)) videoArea.removeView(view)
-        watchArea.removeView(below)
+        videoArea.removeOnLayoutChangeListener(resized)
+        for (view in listOf(below, tabs)) watchArea.removeView(view)
+        watchArea.setPadding(0, 0, 0, 0)
+        letSleep()
         screen.removeView(beside)
         videoArea.setPadding(0, 0, 0, 0)
         worker.shutdown()
@@ -121,6 +137,7 @@ internal class ImmersionSession(
     fun open(info: MediaItemFormatInfo) {
         // The same video opened again after a hiccup keeps its lines
         if (info.videoId == video?.videoId && track != null) return
+        if (info.videoId != video?.videoId) linesPicked = true
         video = info
         load()
     }
@@ -141,6 +158,8 @@ internal class ImmersionSession(
         track = null
         second = null
         untranslated = false
+        failedAt = 0
+        lookedUpFrom = null
         selected = null
         held = -1
         repeating = false
@@ -176,6 +195,10 @@ internal class ImmersionSession(
     /** The video has no lines in the language being learned */
     var lacking = false
         private set
+    private var failedAt = 0L
+    /** There are lines, but they didn't load */
+    val failed get() = failedAt > 0
+    val justFailed get() = failed && SystemClock.uptimeMillis() - failedAt < FAILED_SHOWN_MS
     private var untranslated = false // YouTube refused its translation
 
     /** What's above the lines: whether people wrote them, or how many are held together */
@@ -189,6 +212,7 @@ internal class ImmersionSession(
     private fun loaded(track: Track?) {
         this.track = track
         if (track == null) {
+            failedAt = SystemClock.uptimeMillis()
             panels.forEach { it.say(activity.getString(R.string.immersion_failed)) }
             return place()
         }
@@ -212,7 +236,7 @@ internal class ImmersionSession(
 
     private fun follow() {
         catchUp?.let { return it.step() }
-        val track = track ?: return if (lacking) overlay.show(-1, controlsShown()) else Unit
+        val track = track ?: return if (lacking || failed) overlay.show(-1, controlsShown()) else Unit
         if (!resumed) return slowDown()
         if (player.isPlaying) {
             val now = lineTime()
@@ -284,6 +308,25 @@ internal class ImmersionSession(
     private fun showPlaying() {
         val playing = player.playWhenReady && player.playbackState != Player.STATE_ENDED
         panels.forEach { it.showPlaying(playing) }
+        stayAwake()
+    }
+
+    /**
+     * The screen stays on for some minutes after the video paused, to read the line. The app lets it
+     * go as it pauses, but in its own listener, which was there before this one.
+     */
+    fun stayAwake() {
+        main.removeCallbacks(sleep)
+        if (track == null || !resumed || activity.isInPictureInPictureMode) return
+        activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        main.postDelayed(sleep, READING_MS)
+    }
+
+    private val sleep = Runnable { letSleep() }
+
+    private fun letSleep() {
+        val plays = player.playWhenReady && (player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING)
+        if (!plays) activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     private fun setModes() {
@@ -298,11 +341,14 @@ internal class ImmersionSession(
     val after get() = if (repeating) After.REPEAT else if (settings.autoPause) After.PAUSE else After.PLAY
 
     fun nextAfter() {
-        val next = After.entries[(after.ordinal + 1) % After.entries.size]
+        goOnWith(After.entries[(after.ordinal + 1) % After.entries.size])
+        sayBriefly(after.label)
+    }
+
+    private fun goOnWith(next: After) {
         repeating = next == After.REPEAT
         settings.autoPause = next == After.PAUSE
         setModes()
-        sayBriefly(next.label)
     }
 
     /** What a button without words was just switched to, in the panels' headline */
@@ -323,14 +369,13 @@ internal class ImmersionSession(
 
     // ---- Views ----
 
-    fun openTranscript() { if (fullScreen) toggleSidePanel() else openPanel(true) }
-
-    fun openPanel(open: Boolean) {
-        settings.panelOpen = open
+    private fun pickTab(lines: Boolean) {
+        linesPicked = lines
         place()
     }
 
-    val fullScreen get() = activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    /** As the app has laid the video out, whichever way the screen is */
+    private val fullScreen get() = videoArea.layoutParams.height == ViewGroup.LayoutParams.MATCH_PARENT
 
     fun toggleSidePanel() {
         settings.sidePanelOpen = !settings.sidePanelOpen
@@ -352,18 +397,25 @@ internal class ImmersionSession(
         if (videoArea.paddingRight != width) videoArea.setPadding(0, 0, width, 0)
     }
 
-    /** What shows where: the transcript under the video in portrait, else the line over it */
+    /** What shows where: under the video its lines or the app's page, and the line over it unless they're there */
     fun place() {
         val small = activity.isInPictureInPictureMode
         val shownBefore = panels.filter { it.visibility == View.VISIBLE }
-        val portrait = !fullScreen
-        val panelShown = available && portrait && settings.panelOpen && !small
-        val besideShown = available && fullScreen && settings.sidePanelOpen && !small
+        placedFullScreen = fullScreen
+        val tabbed = available && !fullScreen && !small
+        val panelShown = tabbed && linesPicked
+        // An upright screen has no room beside the video
+        val roomBeside = available && fullScreen && !small && activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val besideShown = roomBeside && settings.sidePanelOpen
+        tabs.show(linesPicked)
+        tabs.visibility = if (tabbed) View.VISIBLE else View.GONE
+        val above = if (tabbed) tabs.dp(TABS_DP) else 0
+        if (watchArea.paddingTop != above) watchArea.setPadding(0, above, 0, 0)
         placeBeside(besideShown)
         below.visibility = if (panelShown) View.VISIBLE else View.GONE
         val open = panelShown || besideShown
-        buttons.show(on, lines = track != null, open = open, closed = available && !open)
-        overlay.visibility = if ((track != null || lacking) && !panelShown && !small) View.VISIBLE else View.GONE
+        buttons.show(on, lines = track != null, open = open, closed = roomBeside && !besideShown)
+        overlay.visibility = if ((track != null || lacking || failed) && !panelShown && !small) View.VISIBLE else View.GONE
         // A hidden list can't scroll: once it has its size, to the line being said
         for (panel in panels - shownBefore) if (panel.visibility == View.VISIBLE) panel.post { panel.nowFollow() }
         // The app's own subtitles only where these aren't; its visibility is the app's to set
@@ -378,9 +430,13 @@ internal class ImmersionSession(
         if (away) {
             away = false
             selected?.let { toggleSelected(it.first) } // looked up in: done with
-            if (lookedUpWhilePlaying && settings.resume) player.play()
+            if (lookedUpWhilePlaying && settings.resume) {
+                lookedUpFrom?.let(::seek) // the line again from its start, with the word now known
+                player.play()
+            }
         }
         place()
+        stayAwake()
     }
 
     fun paused() {
@@ -434,6 +490,7 @@ internal class ImmersionSession(
         val frame = frame()
         // A line picked from the list isn't what's on screen: its own picture is taken on the way
         val elsewhere = player.currentPosition !in start - NEARBY_MS..end + NEARBY_MS
+        lookedUpFrom = if (elsewhere) null else track.cues.getOrNull(if (held >= 0) held else track.lastStarted(lineTime()))?.let { it.startMs + offset }
         val picture = CompletableFutureCompat()
         val short = end - start <= MAX_CLIP_MS
         val audio = if (yomitori != null && short) lineAudio(start - PAD_MS, end + PAD_MS, frame, picture.takeIf { elsewhere }) else null
@@ -558,7 +615,7 @@ internal class ImmersionSession(
 
     // ---- Settings ----
 
-    fun showMenu() = ImmersionMenu.show(activity, settings, video?.videoId, onLanguages = ::load, onLook = {
+    fun showMenu() = ImmersionMenu.show(activity, settings, video?.videoId, after.takeIf { track != null }, ::goOnWith, onLanguages = ::load, onLook = {
         setModes()
         place()
     }, onOffset = {
@@ -570,6 +627,9 @@ internal class ImmersionSession(
     companion object {
         const val TAG = "Immersion"
         private const val BRIEFLY_MS = 1_800L
+        private const val TABS_DP = 48
+        private const val READING_MS = 5 * 60_000L
+        private const val FAILED_SHOWN_MS = 8_000L
         private const val SIDE_SHARE = 0.36f
         private const val HURRY_SPEED = 2f
         private const val CATCH_UP_SPEED = 2f
