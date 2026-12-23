@@ -33,10 +33,3 @@ jobs:
 
       - name: Test and build
         run: ./gradlew --no-daemon :immersion:testDebugUnitTest :smarttubetv:assembleStmobileDebug
-
-      # Signed with a key made up for this run: to try out, not to update an installed one
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: Kikitori-debug
-          path: smarttubetv/build/outputs/renamed_apks/stmobileDebug/*_universal.apk
-          retention-days: 7

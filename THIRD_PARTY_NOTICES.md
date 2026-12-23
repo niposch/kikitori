@@ -1,11 +1,29 @@
 # Third-party notices & attributions
 
 Kikitori is a fork of **NewTube** (https://github.com/aleixrodriala/newtube, MIT), and
-what's said of NewTube below goes for Kikitori too, which adds nothing to the list.
+what's said of NewTube below goes for Kikitori too. The first section is Kikitori's own check of
+what its APK contains.
 
 NewTube bundles or depends on third-party software and data. This file collects
 the required attributions and license notices. NewTube itself is MIT-licensed
 (see [`LICENSE`](LICENSE)).
+
+## What the APK contains
+
+| Part | License |
+|---|---|
+| Kikitori, NewTube, SmartTube with MediaServiceCore and SharedModules (© yuliskov and contributors) | MIT |
+| The proof-of-origin tokens in MediaServiceCore (`potokennp2`, `po_token.html`): largely from [NewPipe](https://github.com/TeamNewPipe/NewPipe), © Team NewPipe | GPL-3.0-or-later |
+| `Proxy.java` in `common/`: from OpenJDK, © Oracle | GPL-2.0 with the Classpath exception |
+| [J2V8](https://github.com/eclipsesource/J2V8), © EclipseSource, with [V8](https://v8.dev) | EPL-1.0, BSD-3-Clause |
+| [Cronet](https://chromium.googlesource.com/chromium/src/+/main/components/cronet), © The Chromium Authors | BSD-3-Clause, and those of what's built into it |
+| AndroidX with Media3, Material Components, Kotlin and its coroutines, Guava, Gson, OkHttp, Okio, Retrofit, RxJava, RxAndroid, ZXing, Conscrypt, Commons IO, DiskLruCache, JSpecify | Apache-2.0 |
+| [Glide](https://github.com/bumptech/glide), [webpdecoder](https://github.com/zjupure/GlideWebpDecoder) | BSD-2-Clause, Apache-2.0 |
+| Protocol Buffers, ASM, dnsjava | BSD-3-Clause |
+| [nanojson](https://github.com/mmastrac/nanojson) | MIT or Apache-2.0 |
+| SLF4J, Brotli's decoder, Reactive Streams | MIT, MIT, MIT-0 |
+| [yt-dlp's ejs](https://github.com/yt-dlp/ejs) | Unlicense |
+| [Meriyah](https://github.com/meriyah/meriyah), [Astring](https://github.com/davidbonnet/astring) | ISC, MIT |
 
 ## Community data services
 

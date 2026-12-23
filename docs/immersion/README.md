@@ -45,7 +45,8 @@ What it relies on without a hook, so look here if something breaks after a merge
 Merge upstream's release into this branch, don't rebase:
 
 ```
-git fetch origin --tags
+git remote add upstream https://github.com/aleixrodriala/newtube   # once
+git fetch upstream --tags
 git merge <release tag>
 git submodule update --init --recursive
 ./gradlew :immersion:testDebugUnitTest :smarttubetv:assembleStmobileDebug

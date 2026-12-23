@@ -67,6 +67,11 @@ androidComponents {
     }
 }
 
+// Only MediaServiceCore's PlayerDataExtractorOld needs it, which nothing uses, and it's under the GPL 2
+configurations.configureEach {
+    if (name.endsWith('RuntimeClasspath')) exclude group: 'com.github.florianingerl.util', module: 'regex'
+}
+
 dependencies {
     implementation project(':immersion')
 }
