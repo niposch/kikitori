@@ -2,6 +2,8 @@ package de.niposch.immersion
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.text.TextPaint
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -40,6 +42,7 @@ internal class SubtitleOverlay(context: Context, private val session: ImmersionS
         for (view in listOf(line, translation, hint)) addView(view, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(3) })
     }
     private var translated = ""
+    private var size = 14f
     private var revealed = false
     private var shown = -2
 
@@ -52,27 +55,31 @@ internal class SubtitleOverlay(context: Context, private val session: ImmersionS
         val cue = session.track?.cues?.getOrNull(index)
         hint.visibility = if (controls && session.lacking) View.VISIBLE else View.GONE
         if (session.lacking) hint.text = context.getString(R.string.immersion_lacking, Locale(session.settings.learning).displayLanguage)
-        column.translationY = -(if (controls) dp(56) else dp(12)).toFloat()
-        if (index == shown && !again) return showTranslation(controls)
+        if (index == shown && !again) return fit(controls)
         shown = index
         revealed = false
         line.visibility = if (cue == null) View.GONE else View.VISIBLE
         translated = if (cue == null || session.settings.second == Second.OFF) "" else session.translationOf(cue)
-        showTranslation(controls)
-        if (cue == null) return
+        if (cue == null) return fit(controls)
         // YouTube's way: in proportion to the video, so small in portrait and bigger in landscape
         val video = minOf(height.toFloat(), width * 9f / 16)
-        val size = (video / resources.displayMetrics.density * 0.055f).coerceIn(14f, 26f) * session.settings.textScale
-        line.textSize = size
+        size = (video / resources.displayMetrics.density * 0.055f).coerceIn(14f, 26f) * session.settings.textScale
         line.text = cue.text
         line.onCharacter = { session.lookUp(index, it, line) }
         translation.textSize = size * 0.75f
         translation.text = translated
         translation.blur(session.settings.second == Second.BLURRED)
+        fit(controls)
     }
 
-    /** In portrait there's no room for both lines under the player's buttons */
-    private fun showTranslation(controls: Boolean) {
-        translation.visibility = if (translated.isEmpty() || controls && height < dp(300)) View.GONE else View.VISIBLE
+    /** In portrait there's little room under the player's buttons: not for the translation, and a text of two lines is smaller */
+    private fun fit(controls: Boolean) {
+        val tight = controls && height < dp(300)
+        column.translationY = -dp(if (tight) 44 else if (controls) 56 else 12).toFloat()
+        translation.visibility = if (translated.isEmpty() || tight) View.GONE else View.VISIBLE
+        val room = width - 2 * dp(24 + 10)
+        val full = TextPaint(line.paint).apply { textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, resources.displayMetrics) }
+        val two = tight && line.text.split('\n').let { it.size > 1 || full.measureText(it[0]) > room }
+        line.textSize = if (two) minOf(size, 12f) else size
     }
 }
