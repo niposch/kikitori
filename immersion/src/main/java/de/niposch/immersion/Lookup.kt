@@ -1,6 +1,7 @@
 package de.niposch.immersion
 
 import android.app.Activity
+import android.app.PendingIntent
 import android.content.ClipData
 import android.content.ComponentName
 import android.content.ContentProvider
@@ -30,12 +31,15 @@ internal class Moment(
     val characterBounds: IntArray?,
     val picture: Future<ByteArray?>?,
     val audio: Future<ByteArray?>?,
+    /** The other lines on the screen, and whom Yomitori tells of a tap on them */
+    val more: List<Rect> = emptyList(),
+    val onMore: PendingIntent? = null,
 )
 
 /** Sends a [Moment] to Yomitori (its docs/lookup-intent.md), or its word to any other dictionary app. */
 internal object Lookup {
     const val ACTION = "de.niposch.yomitori.action.LOOK_UP"
-    private const val EXTRA = "de.niposch.yomitori.extra."
+    const val EXTRA = "de.niposch.yomitori.extra."
 
     /** False if there's no app to look it up in. A [yomitori] must understand this app ([Yomitori.fit]) */
     fun send(activity: Activity, moment: Moment, yomitori: Yomitori?): Boolean {
@@ -52,6 +56,8 @@ internal object Lookup {
             .putExtra(EXTRA + "PLAYBACK_TIME", moment.playbackTime)
         moment.textBounds?.let { intent.putExtra(EXTRA + "TEXT_BOUNDS", intArrayOf(it.left, it.top, it.right, it.bottom)) }
         moment.characterBounds?.let { intent.putExtra(EXTRA + "CHARACTER_BOUNDS", it) }
+        if (moment.onMore != null && moment.more.isNotEmpty()) intent.putExtra(EXTRA + "ON_MORE", moment.onMore)
+            .putExtra(EXTRA + "MORE_BOUNDS", moment.more.flatMap { listOf(it.left, it.top, it.right, it.bottom) }.toIntArray())
         // Else Yomitori's window brings it back, over the transcript's buttons
         if (Build.VERSION.SDK_INT >= 30 && activity.window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.statusBars()) == false) intent.putExtra(EXTRA + "HIDE_STATUS_BAR", true)
         val uris = MomentProvider.offer(activity, moment)

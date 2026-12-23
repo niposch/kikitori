@@ -11,7 +11,7 @@ import android.widget.LinearLayout
  * - the bird, before CC, turns the mode off and on; CC itself goes while there are lines;
  * - the one with the lines on it opens the transcript beside the video in full screen, and is there while that's closed;
  * - previous and next go by lines (the app asks [Immersion.step]), and held, by videos;
- * - with the transcript open, those and play are at its foot instead.
+ * - with the transcript open under the video, those and play are at its foot instead; beside it, they're on the video too, where one taps to pause.
  * Found by name, so a NewTube that names them otherwise only lacks these; the settings have the switch too.
  */
 internal class PlayerButtons(controls: View, private val session: ImmersionSession) {
@@ -48,13 +48,13 @@ internal class PlayerButtons(controls: View, private val session: ImmersionSessi
         }
     }
 
-    /** [on]: the mode; [lines]: there are some; [open]: so is the transcript; [closed]: it could be */
-    fun show(on: Boolean, lines: Boolean, open: Boolean, closed: Boolean) {
+    /** [on]: the mode; [lines]: there are some; [below]: they're under the video, with play at their foot; [closed]: the transcript could be beside it */
+    fun show(on: Boolean, lines: Boolean, below: Boolean, closed: Boolean) {
         bird.setImageResource(if (on) R.drawable.immersion_on else R.drawable.immersion_off)
         bird.contentDescription = bird.context.getString(if (on) R.string.immersion_is_on else R.string.immersion_is_off)
         transcript.visibility = if (closed) View.VISIBLE else View.GONE
         captions?.visibility = if (lines) View.GONE else View.VISIBLE
-        transport?.visibility = if (open) View.GONE else View.VISIBLE
+        transport?.visibility = if (below) View.GONE else View.VISIBLE
         val lineNames = listOf(R.string.immersion_previous, R.string.immersion_next).map { bird.context.getString(it) }
         listOf(previous, next).forEachIndexed { i, button ->
             button?.contentDescription = if (lines) lineNames[i] else videoNames[i]

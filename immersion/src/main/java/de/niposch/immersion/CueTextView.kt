@@ -87,6 +87,22 @@ class CueTextView(context: Context) : TextView(context) {
         r.set(at[0], at[1], at[0] + width, at[1] + height)
     }
 
+    /** Where its words are on the screen, as far as they aren't scrolled away; null if none are */
+    fun visibleBounds(): Rect? {
+        val layout = layout ?: return null
+        val r = Rect()
+        if (!getGlobalVisibleRect(r)) return null
+        // In the window, which in split screen isn't all of the screen
+        val inWindow = IntArray(2).also(::getLocationInWindow)
+        val onScreen = IntArray(2).also(::getLocationOnScreen)
+        r.offset(onScreen[0] - inWindow[0], onScreen[1] - inWindow[1])
+        // Not the empty rest of its row, with as much slack as [characterAt] has
+        val slack = (textSize / 2).toInt()
+        val x = onScreen[0] + totalPaddingLeft - scrollX
+        val lines = 0 until layout.lineCount
+        return r.takeIf { it.intersect(x + lines.minOf { layout.getLineLeft(it) }.toInt() - slack, r.top, x + lines.maxOf { layout.getLineRight(it) }.toInt() + slack, r.bottom) }
+    }
+
     fun mark(range: IntRange?, color: Int) {
         val plain = text.toString()
         text = if (range == null) plain else SpannableString(plain).apply {

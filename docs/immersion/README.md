@@ -18,7 +18,9 @@ NewTube for learning a language from videos, and the sister app of Yomitori, the
 
 **Studying.** At the transcript's foot are the player's buttons, and on either side of them one that switches through what comes after a line (play on, pause, repeat it) and one for the translation (blurred until tapped, shown, off). ⋯, or the bird held, has both too, and the rest: the languages, whether the time between lines is played, fast (2×) or skipped, the text size and the timing of this video's lines.
 
-**Each button once.** While the transcript is open, previous, play and next are at its foot and not on the video too. While there are lines, CC is gone, as it would only show the same ones.
+**Each button once.** While the transcript is open under the video, previous, play and next are at its foot and not on the video too. Beside it in full screen they're in both places, as one taps the video to pause it. While there are lines, CC is gone, as it would only show the same ones.
+
+**From line to line.** While Yomitori is over the lines, it hands a tap on another one back, and that one is looked up in its place, with its own frame and sound (`MORE_BOUNDS` and `ON_MORE` in Yomitori's `docs/lookup-intent.md`).
 
 **Cards.** With Yomitori, a lookup takes along the frame, the line's sound and a link to the moment. If the sound hasn't played yet, the app plays that line muted behind a still picture while the dictionary is in front, then goes back. Any other dictionary app gets the word (Android's *process text*).
 
