@@ -1895,6 +1895,7 @@ public class MobilePlaybackActivity extends MobileActivity
             }
         }
         ThemeMode.syncResources(this, night);
+        de.niposch.immersion.Immersion.recolour(this); // IMMERSION
         View liveArea = findViewById(R.id.mobile_watch_area);
         if (liveArea == null) {
             return true;

@@ -26,6 +26,8 @@ class HooksTest {
         assertEquals(1, hooks("$app/ui/playback/MobilePlaybackActivity.java", "Immersion.detach("))
     }
 
+    @Test fun itsPageChangesColours() = assertEquals(1, hooks("$app/ui/playback/MobilePlaybackActivity.java", "Immersion.recolour("))
+
     @Test fun thePlayersPreviousAndNextGoByLines() = assertEquals(2, hooks("$app/ui/playback/MobilePlaybackActivity.java", "Immersion.step("))
 
     /** Found by name, and what's missing is silently left alone */

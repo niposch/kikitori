@@ -33,6 +33,7 @@ Everything is in `immersion/`, but for these hooks, each marked `IMMERSION`:
 | `player/Media3PlayerInitializer.java` | `Immersion.tap(…)` round the audio output, which keeps the last sound played |
 | `ui/playback/MobilePlaybackActivity.java` | `Immersion.attach(…)` once the player is there, `Immersion.detach(…)` as it goes |
 | `ui/playback/MobilePlaybackActivity.java` | `Immersion.step(…)` in the clicks on previous and next, which go to another video only if it says no |
+| `ui/playback/MobilePlaybackActivity.java` | `Immersion.recolour(…)` as the theme changes: the page only takes new colours with nothing added to it |
 | `ui/playback/PlayerTimeBar.java` | Two colours |
 | `ui/browse/MobileBrowseActivity.java`, `BrowseTopBar.java`, `res/layout/activity_mobile_browse.xml` | The home screen's band with the bird, `Immersion.colourStatusBar(…)`, and the lower bar at the bottom without words |
 | `res/layout/sheet_mobile_update.xml` | One colour |
