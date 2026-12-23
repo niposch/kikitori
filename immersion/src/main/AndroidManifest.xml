@@ -16,6 +16,10 @@
         </intent>
     </queries>
     <application>
+        <!-- The first start: the languages, and whether Yomitori is there. In the app's own theme -->
+        <activity
+            android:name=".FirstStartActivity"
+            android:exported="false" />
         <!-- Yomitori sends the user here if this app is too old for it. Shows the page, installs nothing -->
         <activity
             android:name=".CheckUpdateActivity"

@@ -23,6 +23,12 @@ class YomitoriTest {
         assertEquals(YOMITORI_TOO_OLD, fit(1, 1, 2..3))
     }
 
+    @Test fun aYomitoriThatDoesntSayKnowsJapanese() {
+        assertEquals(setOf("ja"), Yomitori.languages(null))
+        assertEquals(setOf("ja"), Yomitori.languages(" "))
+        assertEquals(setOf("ja", "es", "de"), Yomitori.languages("ja, es,DE"))
+    }
+
     @Test fun eachBuildLooksForItsOwnKindFirst() {
         assertEquals("de.niposch.yomitori.debug", Yomitori.preferred(debug = true).first())
         assertEquals("de.niposch.yomitori", Yomitori.preferred(debug = false).first())

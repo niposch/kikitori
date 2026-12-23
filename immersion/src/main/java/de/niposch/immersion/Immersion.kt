@@ -3,6 +3,7 @@ package de.niposch.immersion
 import android.app.Activity
 import android.app.Application
 import android.content.ComponentCallbacks
+import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.drawable.ColorDrawable
@@ -83,6 +84,14 @@ object Immersion {
 
     @JvmStatic
     fun showSettings(activity: Activity) = ImmersionMenu.show(activity, Settings(activity), null)
+
+    /** Whether the first start is still to come, which then asks for what the app would */
+    @JvmStatic
+    fun firstStartDue(context: Context) = Settings(context).run { !started && !learningPicked }
+
+    /** The home screen is in front: the first time ever, the languages and the dictionary are asked for */
+    @JvmStatic
+    fun firstStart(activity: Activity) { if (firstStartDue(activity)) FirstStartActivity.open(activity) }
 
     /** Where the update sheet's release notes are */
     @JvmStatic

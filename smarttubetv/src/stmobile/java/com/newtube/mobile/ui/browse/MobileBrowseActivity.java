@@ -294,7 +294,7 @@ public class MobileBrowseActivity extends MobileActivity
         // the media-playback notification never shows on a fresh install. Ask plainly on every
         // cold start until granted; the framework itself stops showing the dialog after two
         // denials, so no extra bookkeeping (and no custom rationale UI) is needed.
-        if (Build.VERSION.SDK_INT >= 33
+        if (Build.VERSION.SDK_INT >= 33 && !de.niposch.immersion.Immersion.firstStartDue(this) // IMMERSION: which asks at its end
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQUEST_POST_NOTIFICATIONS);
         }
@@ -1865,6 +1865,7 @@ public class MobileBrowseActivity extends MobileActivity
             mPresenter.onViewResumed();
         }
 
+        de.niposch.immersion.Immersion.firstStart(this); // IMMERSION
         updateAccountRow();
         getWindow().getDecorView().postDelayed(mUpdateCheckIfDue, UPDATE_CHECK_DELAY_MS);
         // Cheap re-sync; listener callbacks already cover changes while resumed.

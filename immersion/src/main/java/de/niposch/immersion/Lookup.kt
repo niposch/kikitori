@@ -2,6 +2,7 @@ package de.niposch.immersion
 
 import android.app.Activity
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
@@ -67,9 +68,21 @@ internal object Lookup {
             .addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
             .putExtra(Intent.EXTRA_PROCESS_TEXT, word(moment.text, moment.offset, moment.language))
             .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
-        if (activity.packageManager.queryIntentActivities(intent, 0).isEmpty()) return false
-        return runCatching { activity.startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)) }.isSuccess
+        val (useful, useless) = takers(activity).partition(::helps)
+        if (useful.isEmpty()) return false
+        val chooser = Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+            .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, useless.toTypedArray())
+        return runCatching { activity.startActivity(chooser) }.isSuccess
     }
+
+    /** What takes a word from Android's selection menu */
+    private fun takers(context: Context) = context.packageManager.queryIntentActivities(Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain"), 0)
+        .map { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
+
+    /** Not Yomitori, which is only here if it doesn't know the language, nor TalkBack, which reads the word aloud */
+    private fun helps(app: ComponentName) = app.packageName !in Yomitori.preferred(true) + "com.google.android.marvin.talkback"
+
+    fun hasOtherApp(context: Context) = takers(context).any(::helps)
 
     /** The word at [offset], as Android splits [text] */
     fun word(text: String, offset: Int, language: String): String {

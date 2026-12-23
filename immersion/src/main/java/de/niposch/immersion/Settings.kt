@@ -22,6 +22,10 @@ class Settings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("immersion", Context.MODE_PRIVATE)
 
     var enabled by flag("enabled", true)
+    /** The first start was shown */
+    var started by flag("started", false)
+    /** Whether the language learned was picked, rather than taken for granted */
+    val learningPicked get() = prefs.contains("learning")
     var autoPause by flag("auto_pause", false)
     var resume by flag("resume_after_lookup", true)
     /** The transcript beside the video in full screen */
@@ -55,6 +59,8 @@ class Settings(context: Context) {
 
     companion object {
         val LANGUAGES = listOf("ja", "en", "de", "es", "fr", "it", "pt", "nl", "pl", "ru", "ko", "zh", "vi", "id", "tr", "ar", "hi", "sv")
+
+        fun nameOf(language: String): String = Locale(language.substringBefore('-')).run { getDisplayLanguage(Locale.getDefault()).replaceFirstChar { it.titlecase(Locale.getDefault()) } }
 
         /** What to translate [learning] to on a phone in the language [phone]: English if that's no help */
         internal fun translationFor(phone: String, learning: String): String {
