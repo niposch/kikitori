@@ -492,7 +492,7 @@ public final class AppUpdates implements AppUpdateCheckerListener {
     }
 
     public String getReleasePageUrl(String versionName) {
-        return mContext.getString(R.string.about_source_code_url) + "/releases/tag/v" + versionName;
+        return de.niposch.immersion.Immersion.releasePage(versionName); // IMMERSION
     }
 
     public boolean isOnMeteredNetwork() {

@@ -2,7 +2,6 @@ package de.niposch.immersion
 
 import android.app.Activity
 import android.content.ClipData
-import android.content.ComponentName
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
@@ -34,19 +33,14 @@ internal class Moment(
 internal object Lookup {
     const val ACTION = "de.niposch.yomitori.action.LOOK_UP"
     private const val EXTRA = "de.niposch.yomitori.extra."
-    private const val VERSION = 1
 
-    fun yomitori(context: Context): ComponentName? =
-        context.packageManager.queryIntentActivities(Intent(ACTION).setType("text/plain"), 0)
-            .firstOrNull { it.activityInfo.exported }?.let { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
-
-    /** False if there's no app to look it up in */
-    fun send(activity: Activity, moment: Moment): Boolean {
-        val app = yomitori(activity) ?: return sendWord(activity, moment)
-        val intent = Intent(ACTION).setType("text/plain").setComponent(app)
+    /** False if there's no app to look it up in. A [yomitori] must understand this app ([Yomitori.fit]) */
+    fun send(activity: Activity, moment: Moment, yomitori: Yomitori?): Boolean {
+        if (yomitori == null) return sendWord(activity, moment)
+        val intent = Intent(ACTION).setType("text/plain").setComponent(yomitori.component)
             // The user isn't leaving: no picture-in-picture
             .addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            .putExtra(EXTRA + "VERSION", VERSION)
+            .putExtra(EXTRA + "VERSION", yomitori.version)
             .putExtra(Intent.EXTRA_TEXT, moment.text)
             .putExtra(EXTRA + "OFFSET", moment.offset)
             .putExtra(EXTRA + "LANGUAGE", moment.language)

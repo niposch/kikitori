@@ -1,18 +1,69 @@
 // What makes the app Kikitori rather than NewTube, applied by its one hook line in
 // smarttubetv/build.gradle. Its own application ID, so both install side by side.
+def kikitoriVersion = new Properties()
+rootProject.file('immersion/version.properties').withInputStream { kikitoriVersion.load(it) }
+def (int major, int minor, int patch) = kikitoriVersion.version.tokenize('.')*.toInteger()
+
+/**
+ * NewTube's own strings with this app's name in them, for every language that has any: they win over
+ * the originals, and what a merge from upstream brings is renamed too.
+ */
+abstract class RenameStrings extends DefaultTask {
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getStrings()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutput()
+
+    @TaskAction
+    void rename() {
+        def root = output.get().asFile
+        root.deleteDir()
+        strings.files.sort { it.path }.groupBy { it.parentFile.name }.each { folder, files ->
+            def renamed = files.collectMany { file ->
+                (file.getText('UTF-8') =~ /(?s)<string\s+name="(\w+)"[^>]*>.*?<\/string>/).collect { it }
+            }.findAll { it[0].contains('NewTube') && it[1] != 'app_name' }.collect { it[0].replace('NewTube', 'Kikitori') }
+            if (renamed) {
+                def target = new File(root, "$folder/renamed_strings.xml")
+                target.parentFile.mkdirs()
+                target.setText('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    ' + renamed.join('\n    ') + '\n</resources>\n', 'UTF-8')
+            }
+        }
+    }
+}
+
 android {
     productFlavors {
         stmobile {
             applicationId 'de.niposch.kikitori'
-            // NewTube's updater would offer NewTube's own APKs
+            versionCode major * 10000 + minor * 100 + patch
+            versionName kikitoriVersion.version
+        }
+    }
+    buildTypes {
+        debug {
+            // Always an app of its own beside the release, also where there's a release key. GitHub's
+            // APKs can't update it, so it doesn't look for any.
+            applicationIdSuffix '.debug'
+            signingConfig signingConfigs.debug
             buildConfigField 'boolean', 'IN_APP_UPDATES', 'false'
         }
     }
-    // A build type's resources win over the flavor's: the app's name, without touching upstream's file
+    // A build type's resources win over the flavor's: name, icon and links, without touching upstream's files
     sourceSets {
-        debug.res.srcDir rootProject.file('immersion/app-res')
-        release.res.srcDir rootProject.file('immersion/app-res')
-        benchmark.res.srcDir rootProject.file('immersion/app-res')
+        debug.res.srcDirs += [rootProject.file('immersion/app-res'), rootProject.file('immersion/app-res-debug')]
+        release.res.srcDirs += [rootProject.file('immersion/app-res'), rootProject.file('immersion/app-res-release')]
+        benchmark.res.srcDirs += [rootProject.file('immersion/app-res'), rootProject.file('immersion/app-res-release')]
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def task = tasks.register("rename${variant.name.capitalize()}Strings", RenameStrings) {
+            strings.from(fileTree('src/stmobile/res') { include 'values*/strings*.xml' })
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(task) { it.output }
     }
 }
 

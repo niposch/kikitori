@@ -376,6 +376,13 @@ internal class ImmersionSession(
     fun lookUp(index: Int, character: Int, view: CueTextView) {
         val track = track ?: return
         val info = video ?: return
+        val yomitori = Yomitori.installed(activity)
+        if (yomitori != null && yomitori.fit != Yomitori.Fit.FITS) {
+            lookedUpWhilePlaying = player.playWhenReady
+            player.pause()
+            UpdateDialog.show(activity, yomitori, ::playOn)
+            return
+        }
         val range = selected?.takeIf { index in it } ?: index..index
         val cues = track.cues.subList(range.first, range.last + 1)
         // Joined as one text; where the characters are is known only for the line tapped alone
@@ -393,12 +400,11 @@ internal class ImmersionSession(
         val start = cues.first().startMs + offset
         val end = cues.last().endMs + offset
         val frame = frame()
-        val yomitori = Lookup.yomitori(activity) != null
         // A line picked from the list isn't what's on screen: its own picture is taken on the way
         val elsewhere = player.currentPosition !in start - NEARBY_MS..end + NEARBY_MS
         val picture = CompletableFutureCompat()
         val short = end - start <= MAX_CLIP_MS
-        val audio = if (yomitori && short) lineAudio(start - PAD_MS, end + PAD_MS, frame, picture.takeIf { elsewhere }) else null
+        val audio = if (yomitori != null && short) lineAudio(start - PAD_MS, end + PAD_MS, frame, picture.takeIf { elsewhere }) else null
         if (catchUp == null || !elsewhere) send(picture, frame)
         val moment = Moment(
             text, at, track.language, info.title,
@@ -407,12 +413,16 @@ internal class ImmersionSession(
             view.screenBounds(), view.characterBounds().takeIf { alone },
             picture.future.takeIf { frame != null }, audio,
         )
-        if (!Lookup.send(activity, moment)) {
+        if (!Lookup.send(activity, moment, yomitori)) {
             away = false
             endCatchUp(cancelled = true)
-            Toast.makeText(activity, R.string.immersion_no_dictionary, Toast.LENGTH_LONG).show()
-            if (lookedUpWhilePlaying) player.play()
+            UpdateDialog.show(activity, null, ::playOn)
         }
+    }
+
+    /** After a dialog that came instead of a lookup */
+    private fun playOn() {
+        if (resumed && lookedUpWhilePlaying) player.play()
     }
 
     private fun send(picture: CompletableFutureCompat, frame: Bitmap?) {

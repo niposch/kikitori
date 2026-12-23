@@ -26,11 +26,12 @@ Everything is in `immersion/`, but for these hooks, each marked `IMMERSION`:
 | File | Hook |
 |---|---|
 | `settings.gradle` | Adds the module. On Windows, `immersion/settings.gradle` also swaps the pinned Linux `protoc` for the Windows one |
-| `smarttubetv/build.gradle` | `immersion/app.gradle`: the app's ID, name and icon (`immersion/make-icon.py` draws it), NewTube's updater off |
+| `smarttubetv/build.gradle` | `immersion/app.gradle`: the app's ID, version, name, links and icon (`immersion/make-icon.py` draws it), and NewTube's strings with Kikitori's name in them |
 | `player/Media3PlayerController.java` | `Immersion.open(formatInfo)` in the four ways a video opens |
 | `player/Media3PlayerInitializer.java` | `Immersion.tap(…)` round the audio output, which keeps the last sound played |
 | `ui/playback/MobilePlaybackActivity.java` | `Immersion.attach(…)` once the player is there, `Immersion.detach(…)` as it goes |
 | `ui/settings/SettingsPages.java` | The row in the settings |
+| `update/AppUpdates.java` | Where the update sheet's release notes are |
 
 Submodules, layouts and strings of NewTube's are as they were. Views are added in code to the areas the activity already has.
 
@@ -50,9 +51,32 @@ git submodule update --init --recursive
 ./gradlew :immersion:testDebugUnitTest :smarttubetv:assembleStmobileDebug
 ```
 
-In a conflict, take upstream's side and put the hook back. `HooksTest` fails if one is missing, as a merge can drop one and still build. Then on a phone: a video with captions, a lookup with a card, full screen with the panel.
+In a conflict, take upstream's side and put the hook back. This fork's own are `README.md`, `PRIVACY.md` and `.github/`: keep ours there, and keep upstream's workflows deleted, as they're for NewTube's own website, feed and store builds. `HooksTest` fails if one is missing, as a merge can drop one and still build. Then on a phone: a video with captions, a lookup with a card, full screen with the panel.
 
 Debug builds log what the mode does: `adb logcat -s Immersion`.
+
+## Versions and releases
+
+The version is in `immersion/version.properties`, NewTube's own isn't used. To release:
+
+1. Set the version, and put what's new at the top of `immersion/CHANGELOG.md`: a list, as the app shows its lines before an update.
+2. `git tag kikitori-1.2.3 && git push origin kikitori-1.2.3`
+
+`.github/workflows/kikitori-release.yml` does the rest: it builds the APKs, signs them in a job of its own, checks them and publishes the release with `kikitori.json`, which the app's updater reads. NewTube's tags are `v…`, so the two don't mix.
+
+The signing key is in the secrets of the GitHub environment `release`. It isn't in the repository, and there's no getting it back from GitHub: without a backup of it, no installed Kikitori could ever be updated.
+
+The updater is NewTube's (`AppUpdates`, `MobileUpdateActivity`), pointed at this repository. Debug builds (`de.niposch.kikitori.debug`) have none, as a release can't replace them.
+
+## Kikitori and Yomitori
+
+Yomitori's `docs/lookup-intent.md` has the intent a lookup is sent with, and its version. `Yomitori.kt` has the versions this app can send, `NEWEST` and `OLDEST`:
+
+- Yomitori says in its manifest which versions it knows. The lookup goes out in the newest one both know.
+- With none in common, a dialog says which app is too old, and its button opens that app's update page: the activity for `de.niposch.action.CHECK_UPDATE`, which both have.
+- Only a breaking change raises the version. A new extra that may be missing doesn't.
+
+After a breaking change, keep sending the old version too for a while (`OLDEST` below `NEWEST`), as people don't update both apps at once.
 
 ## Code
 
@@ -66,3 +90,5 @@ Debug builds log what the mode does: `adb logcat -s Immersion`.
 | `TranscriptPanel`, `SubtitleOverlay`, `CueTextView` | The transcript, the line over the video, a line whose characters can be tapped |
 | `ModeSwitch` | The bird. It finds CC's button (`mobile_player_subtitles`) by its name |
 | `Lookup` | The intent to Yomitori (its `docs/lookup-intent.md`) and the provider for the files |
+| `Yomitori` | The Yomitori installed, and whether it and this app understand each other |
+| `Updates` | The dialog when they don't, and the ways to a newer version of either |

@@ -1,0 +1,156 @@
+name: Release
+
+# Builds, signs and publishes a release from a tag kikitori-<version>:
+#
+#   1. Set the version in immersion/version.properties and describe it in immersion/CHANGELOG.md.
+#   2. git tag kikitori-1.2.3 && git push origin kikitori-1.2.3
+#
+# One job builds the APKs unsigned, a second one signs them, so no build code ever sees the key. It is
+# only in the secrets of the "release" environment, which only such tags can use: KEYSTORE_BASE64,
+# KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD.
+#
+# Anyone can check that an APK was built here from the tagged source:
+#   gh attestation verify Kikitori_<version>_arm64-v8a.apk -R niposch/kikitori
+
+on:
+  push:
+    tags: ["kikitori-*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+env:
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NDK_VERSION: 21.0.6113669
+      CMDLINE_TOOLS_VERSION: "23.0"   # its profgen writes the profile that has the app compiled on install
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - name: Check the version
+        run: python3 immersion/update_manifest.py --tag "$TAG" --check
+
+      # No Gradle cache on purpose: a release starts from nothing another run could have left
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install the NDK and profgen
+        run: |
+          set -euo pipefail
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" "cmdline-tools;$CMDLINE_TOOLS_VERSION" > /dev/null
+          test -x "$ANDROID_HOME/cmdline-tools/$CMDLINE_TOOLS_VERSION/bin/profgen"
+
+      - name: Test and build
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon :immersion:testDebugUnitTest :smarttubetv:assembleStmobileRelease \
+            -PprofgenPath="$ANDROID_HOME/cmdline-tools/$CMDLINE_TOOLS_VERSION/bin/profgen"
+          mkdir unsigned
+          for apk in smarttubetv/build/outputs/renamed_apks/stmobileRelease/*.apk; do
+            name="$(basename "$apk")"
+            cp "$apk" "unsigned/Kikitori_${name#*_}"
+          done
+          ls -l unsigned
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: unsigned
+          path: unsigned/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: write      # create the release
+      id-token: write      # sign the attestations
+      attestations: write
+    env:
+      # SHA-256 of the certificate every Kikitori release is signed with
+      EXPECTED_CERT: f6c41a825f8309b934265c5e59a6efd6aed7e29492047a4f4092ae8c02dfa8c9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned
+          path: unsigned
+
+      - name: Sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_BASE64" || { echo "::error::The release environment has no signing key."; exit 1; }
+          key="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$key"
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/[0-9]* | sort -V | tail -1)"
+          mkdir dist
+          for apk in unsigned/*.apk; do
+            out="dist/$(basename "$apk")"
+            "$tools/zipalign" -P 16 4 "$apk" "$out"
+            "$tools/apksigner" sign --ks "$key" --ks-pass env:KEYSTORE_PASSWORD --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASSWORD "$out"
+          done
+          rm -f dist/*.idsig
+
+      - name: Check the APKs
+        run: |
+          set -euo pipefail
+          version="${TAG#kikitori-}"
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/[0-9]* | sort -V | tail -1)"
+          for abi in arm64-v8a armeabi-v7a x86 universal; do
+            apk="dist/Kikitori_${version}_$abi.apk"
+            certs="$("$tools/apksigner" verify --print-certs "$apk" | grep -oE 'certificate SHA-256 digest: [0-9a-f]{64}' | awk '{print $4}' | sort -u)"
+            test "$certs" = "$EXPECTED_CERT" || { echo "::error::$apk is signed with '$certs', not Kikitori's certificate."; exit 1; }
+            "$tools/aapt2" dump badging "$apk" > badging.txt
+            grep -q "^package: name='de.niposch.kikitori' .*versionName='$version'" badging.txt || { head -1 badging.txt; echo "::error::$apk is not Kikitori $version."; exit 1; }
+          done
+
+      - name: Write the update manifest, checksums and notes
+        run: |
+          set -euo pipefail
+          python3 immersion/update_manifest.py --tag "$TAG" --dist dist
+          (cd dist && sha256sum -- *.apk > SHA256SUMS && cat SHA256SUMS kikitori.json)
+          python3 immersion/update_manifest.py --tag "$TAG" --notes > notes.md
+          printf '\nMost phones need `Kikitori_%s_arm64-v8a.apk`. If you are not sure, take `universal`.\n' "${TAG#kikitori-}" >> notes.md
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+
+      # A draft until every file is there: the app reads the manifest of the latest published release
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || true)" = "false" ]; then
+            echo "::error::$TAG is already published."
+            exit 1
+          fi
+          gh release delete "$TAG" --yes 2>/dev/null || true
+          gh release create "$TAG" dist/* --draft --verify-tag --title "Kikitori ${TAG#kikitori-}" --notes-file notes.md
+          gh release edit "$TAG" --draft=false --latest

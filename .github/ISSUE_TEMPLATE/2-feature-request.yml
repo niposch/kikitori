@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest something NewTube should do
+description: Suggest something Kikitori should do
 title: "[Feature]: "
 labels: [enhancement]
 
@@ -7,8 +7,8 @@ body:
   - type: textarea
     id: what
     attributes:
-      label: What would you like NewTube to do?
-      placeholder: "Add 'Not interested' to the menu on a video in Home"
+      label: What would you like Kikitori to do?
+      placeholder: "Repeat a line three times, then go on"
     validations:
       required: true
 

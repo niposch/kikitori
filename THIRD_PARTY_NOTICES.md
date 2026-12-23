@@ -1,5 +1,8 @@
 # Third-party notices & attributions
 
+Kikitori is a fork of **NewTube** (https://github.com/aleixrodriala/newtube, MIT), and
+what's said of NewTube below goes for Kikitori too, which adds nothing to the list.
+
 NewTube bundles or depends on third-party software and data. This file collects
 the required attributions and license notices. NewTube itself is MIT-licensed
 (see [`LICENSE`](LICENSE)).

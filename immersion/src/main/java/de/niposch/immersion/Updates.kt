@@ -1,0 +1,61 @@
+package de.niposch.immersion
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+
+/** The way to a newer Kikitori or Yomitori. The update itself is NewTube's (`AppUpdates`). */
+internal object Updates {
+    const val KIKITORI = "https://github.com/niposch/kikitori"
+    private const val YOMITORI = "https://github.com/niposch/yomitori"
+    private const val ACTION = "de.niposch.action.CHECK_UPDATE"
+    /** NewTube's update sheet: opened without extras, it checks and shows what there is */
+    const val SHEET = "com.newtube.mobile.ui.update.MobileUpdateActivity"
+
+    /** A debug build has no updates of its own: the page with the releases then */
+    fun openKikitori(activity: Activity) {
+        val sheet = Intent().setClassName(activity, SHEET)
+        if (Yomitori.isDebug(activity) || !start(activity, sheet)) openPage(activity, KIKITORI)
+    }
+
+    /** Yomitori's own update page, or where to get it */
+    fun openYomitori(activity: Activity, yomitori: Yomitori?) {
+        val page = yomitori?.let { Intent(ACTION).addCategory(Intent.CATEGORY_DEFAULT).setPackage(it.component.packageName) }
+        if (page == null || !start(activity, page)) openPage(activity, YOMITORI)
+    }
+
+    private fun openPage(activity: Activity, repository: String) = start(activity, Intent(Intent.ACTION_VIEW, Uri.parse("$repository/releases/latest")))
+
+    private fun start(activity: Activity, intent: Intent) = runCatching { activity.startActivity(intent) }.isSuccess
+}
+
+/** Says why a word can't be looked up, with the way out of it. */
+internal object UpdateDialog {
+    /** Null if there's no Yomitori at all. [onStay] if the user doesn't go for the update */
+    fun show(activity: Activity, yomitori: Yomitori?, onStay: () -> Unit) {
+        val own = yomitori?.fit == Yomitori.Fit.KIKITORI_TOO_OLD
+        val (title, text, button) = when {
+            yomitori == null -> Triple(R.string.immersion_no_dictionary_title, R.string.immersion_no_dictionary, R.string.immersion_get_yomitori)
+            own -> Triple(R.string.immersion_kikitori_old_title, R.string.immersion_kikitori_old, R.string.immersion_update_kikitori)
+            else -> Triple(R.string.immersion_yomitori_old_title, R.string.immersion_yomitori_old, R.string.immersion_update_yomitori)
+        }
+        AlertDialog.Builder(activity)
+            .setTitle(title)
+            .setMessage(text)
+            .setPositiveButton(button) { _, _ -> if (own) Updates.openKikitori(activity) else Updates.openYomitori(activity, yomitori) }
+            .setNegativeButton(R.string.immersion_not_now) { _, _ -> onStay() }
+            .setOnCancelListener { onStay() }
+            .show()
+    }
+}
+
+/** Opened by Yomitori, if this app is too old for it. Takes nothing from the intent. */
+class CheckUpdateActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Updates.openKikitori(this)
+        finish()
+    }
+}

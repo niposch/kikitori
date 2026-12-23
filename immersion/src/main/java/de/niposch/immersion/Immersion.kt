@@ -61,6 +61,10 @@ object Immersion {
     @JvmStatic
     fun showSettings(activity: Activity) = ImmersionMenu.show(activity, Settings(activity), null)
 
+    /** Where the update sheet's release notes are */
+    @JvmStatic
+    fun releasePage(version: String) = "${Updates.KIKITORI}/releases/tag/kikitori-$version"
+
     private val turned = object : ComponentCallbacks {
         // After the screen has laid itself out for it
         override fun onConfigurationChanged(newConfig: Configuration) { activity?.window?.decorView?.post { session?.place() } }

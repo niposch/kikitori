@@ -31,7 +31,16 @@
     <string name="immersion_text_size">Text size</string>
     <string name="immersion_timing">Subtitle timing for this video</string>
     <string name="immersion_done">Done</string>
-    <string name="immersion_no_dictionary">Install Yomitori, or another dictionary app, to look up words</string>
+    <string name="immersion_no_dictionary_title">No dictionary app</string>
+    <string name="immersion_no_dictionary">Kikitori looks words up in Yomitori, its sister app, which can also make cards from the line. Another dictionary app works too, for the word alone.</string>
+    <string name="immersion_get_yomitori">Get Yomitori</string>
+    <string name="immersion_yomitori_old_title">Yomitori needs an update</string>
+    <string name="immersion_yomitori_old">The Yomitori on this device is too old for this version of Kikitori. Update it to look up words again.</string>
+    <string name="immersion_update_yomitori">Update Yomitori</string>
+    <string name="immersion_kikitori_old_title">Kikitori needs an update</string>
+    <string name="immersion_kikitori_old">Yomitori is newer and no longer understands this version of Kikitori. Update Kikitori to look up words again.</string>
+    <string name="immersion_update_kikitori">Update Kikitori</string>
+    <string name="immersion_not_now">Not now</string>
     <string name="immersion_selected">%1$d lines together: tap a word to look it up in them</string>
     <string name="immersion_untranslated">YouTube didn’t give a translation</string>
 </resources>

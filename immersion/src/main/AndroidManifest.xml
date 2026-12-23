@@ -6,12 +6,27 @@
             <action android:name="de.niposch.yomitori.action.LOOK_UP" />
             <data android:mimeType="text/plain" />
         </intent>
+        <!-- Its update page, for when the two apps no longer understand each other -->
+        <intent>
+            <action android:name="de.niposch.action.CHECK_UPDATE" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT" />
             <data android:mimeType="text/plain" />
         </intent>
     </queries>
     <application>
+        <!-- Yomitori sends the user here if this app is too old for it. Shows the page, installs nothing -->
+        <activity
+            android:name=".CheckUpdateActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="de.niposch.action.CHECK_UPDATE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <!-- Lends the dictionary app the frame and the sound of the line looked up, one by one -->
         <provider
             android:name=".MomentProvider"

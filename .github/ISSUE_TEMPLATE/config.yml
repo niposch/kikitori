@@ -1,8 +1,5 @@
-blank_issues_enabled: false
+blank_issues_enabled: true
 contact_links:
-  - name: Questions and answers
-    url: https://github.com/aleixrodriala/newtube#faq
-    about: Sign-in, updates, safety and how NewTube compares with other apps.
-  - name: Using SmartTube on a TV?
-    url: https://github.com/yuliskov/SmartTube/issues
-    about: NewTube is a separate app. Please report SmartTube bugs in SmartTube's tracker.
+  - name: Yomitori, the dictionary
+    url: https://github.com/niposch/yomitori/issues
+    about: Problems with the dictionary, its lookups or Anki cards.

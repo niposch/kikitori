@@ -1,6 +1,7 @@
 package de.niposch.immersion
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -26,4 +27,11 @@ class HooksTest {
     }
 
     @Test fun theSettingsHaveTheirRow() = assertEquals(1, hooks("$app/ui/settings/SettingsPages.java", "Immersion.showSettings("))
+
+    @Test fun theUpdaterReadsKikitorisReleases() {
+        assertEquals(1, hooks("$app/update/AppUpdates.java", "Immersion.releasePage("))
+        // Opened by its name: the module can't see the app's classes
+        assertEquals("com.newtube.mobile.ui.update.MobileUpdateActivity", Updates.SHEET)
+        assertTrue(File(root, "$app/ui/update/MobileUpdateActivity.java").exists())
+    }
 }
