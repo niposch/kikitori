@@ -136,9 +136,11 @@ class FirstStartActivity : Activity() {
             runOnUiThread {
                 if (question != asked || isDestroyed) return@runOnUiThread
                 if (dictionary == Yomitori.Dictionary.COMING) {
-                    start(getString(R.string.first_coming))
-                    text(getString(R.string.first_coming_text))
-                    button(R.string.immersion_done, main = true) { finishSetup() }
+                    if (!again) {
+                        start(getString(R.string.first_coming))
+                        text(getString(R.string.first_coming_text))
+                        button(R.string.immersion_done, main = true) { finishSetup() }
+                    }
                     page.postDelayed({ if (question == asked) askYomitori(yomitori, language, again = true) }, AGAIN_MS)
                 } else if (dictionary == Yomitori.Dictionary.MISSING) {
                     missing(R.string.first_empty, R.string.first_empty_text, R.string.first_open_yomitori) {
@@ -282,6 +284,9 @@ class FirstStartActivity : Activity() {
             "ar" to "أتعلم القليل من العربية كل يوم.",
             "hi" to "मैं हर दिन थोड़ी हिंदी सीखता हूँ।",
             "sv" to "Jag lär mig lite svenska varje dag.",
+            "el" to "Μαθαίνω λίγα ελληνικά κάθε μέρα.",
+            "uk" to "Щодня я трохи вивчаю українську мову.",
+            "cs" to "Každý den se učím trochu česky.",
         )
     }
 }
