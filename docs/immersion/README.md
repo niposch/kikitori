@@ -1,5 +1,7 @@
 # Kikitori
 
+<img src="icon.svg" width="112" alt="Kikitori's icon: a blue bird in headphones with き on its belly">
+
 NewTube for learning a language from videos, and the sister app of Yomitori, the dictionary. What it adds over NewTube is the *immersion mode*: tap a word in a subtitle to look it up, go through a video line by line, and make cards with the frame and the line said aloud. In the code it's `immersion`; the app is Kikitori, `de.niposch.kikitori`, so it installs next to NewTube.
 
 ## What it does
@@ -23,7 +25,7 @@ Everything is in `immersion/`, but for these hooks, each marked `IMMERSION`:
 | File | Hook |
 |---|---|
 | `settings.gradle` | Adds the module. On Windows, `immersion/settings.gradle` also swaps the pinned Linux `protoc` for the Windows one |
-| `smarttubetv/build.gradle` | `immersion/app.gradle`: the app's ID and name, NewTube's updater off |
+| `smarttubetv/build.gradle` | `immersion/app.gradle`: the app's ID, name and icon (`immersion/make-icon.py` draws it), NewTube's updater off |
 | `player/Media3PlayerController.java` | `Immersion.open(formatInfo)` in the four ways a video opens |
 | `player/Media3PlayerInitializer.java` | `Immersion.tap(…)` round the audio output, which keeps the last sound played |
 | `ui/playback/MobilePlaybackActivity.java` | `Immersion.attach(…)` once the player is there, `Immersion.detach(…)` as it goes |
