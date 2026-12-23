@@ -10,7 +10,6 @@ Kikitori's own versions. What it takes over from NewTube is in [NewTube's change
 - After a lookup, the line starts again
 - Previous and next on headphones go by lines while the player is in front
 - Subtitles no longer vanish in full screen on an upright screen
-- The page under the video changes with the phone between light and dark
 - Subtitles of two people talking across each other no longer repeat a line
 - The transcript beside the video keeps clear of the camera whichever way the phone is turned
 - If subtitles don't load, full screen says so; tap to try again

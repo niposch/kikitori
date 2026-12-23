@@ -10,7 +10,19 @@
 
 Kikitori is a video app for immersion learning: you learn a language by watching things made for people who speak it, and look up what you don't understand as you go. Any YouTube app can show subtitles. In Kikitori you can tap them, go through a video line by line, and keep a sentence as a flashcard with its picture and its sound.
 
-<!-- screenshots -->
+<div align="center">
+
+| Read along | At night |
+|:---:|:---:|
+| <img src="docs/immersion/screenshots/transcript.png" width="260" alt="A film playing with its Japanese transcript below it. The line being said is highlighted, its translation blurred"> | <img src="docs/immersion/screenshots/dark.png" width="260" alt="The same in dark colours, with the player's buttons showing"> |
+
+**Full screen**
+
+<img src="docs/immersion/screenshots/fullscreen.png" width="640" alt="The film in full screen with the transcript beside it">
+
+<sub>The film is <a href="https://durian.blender.org">Sintel</a>, © Blender Foundation, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</sub>
+
+</div>
 
 ## What it does
 
@@ -28,7 +40,7 @@ Everything else comes from [NewTube](https://github.com/aleixrodriala/newtube), 
 
 ## Get started
 
-You need Android 7 or newer. The first release isn't out yet: until then, [build it](#build-it).
+You need Android 7 or newer.
 
 1. **Install Kikitori** from the [latest release](https://github.com/niposch/kikitori/releases/latest). Most phones need the file ending in `arm64-v8a.apk`; `universal.apk` is for when you aren't sure.
 2. **Install [Yomitori](https://github.com/niposch/yomitori)** and download its dictionaries (Android 11 or newer). It's for Japanese. Without it, or for another language, words go to any dictionary app that takes text from Android's selection menu; cards need Yomitori.
