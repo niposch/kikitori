@@ -79,6 +79,8 @@ internal class ImmersionSession(
 
     private val tick = object : Runnable {
         override fun run() {
+            // Turned from one landscape to the other, which the app isn't told of
+            if (camera() != placedCamera) place()
             follow()
             main.postDelayed(this, if (player.isPlaying) 40 else 200)
         }
@@ -400,13 +402,19 @@ internal class ImmersionSession(
         place()
     }
 
+    private var placedCamera = 0
+
+    /** How far a camera reaches in from the right edge of the screen */
+    private fun camera() = if (Build.VERSION.SDK_INT >= 28) activity.window.decorView.rootWindowInsets?.displayCutout?.safeInsetRight ?: 0 else 0
+
     /** The side panel [shown], and the video with its controls in what's left of the screen */
     private fun placeBeside(shown: Boolean) {
         beside.visibility = if (shown) View.VISIBLE else View.GONE
         var width = 0
+        placedCamera = camera()
         if (shown) {
             // A camera in that edge of the screen gets its room besides
-            val cutout = if (Build.VERSION.SDK_INT >= 28) activity.window.decorView.rootWindowInsets?.displayCutout?.safeInsetRight ?: 0 else 0
+            val cutout = placedCamera
             val whole = activity.resources.displayMetrics.widthPixels
             width = (whole * SIDE_SHARE).toInt().coerceIn(minOf(beside.dp(280), whole / 2), maxOf(beside.dp(420), whole / 2)) + cutout
             beside.setPadding(0, 0, cutout, 0)
