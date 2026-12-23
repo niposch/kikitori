@@ -40,7 +40,7 @@ Everything else comes from [NewTube](https://github.com/aleixrodriala/newtube), 
 
 ## Get started
 
-You need Android 7 or newer. The first release isn't out yet: until then, [build it](#build-it).
+You need Android 7 or newer.
 
 1. **Install Kikitori** from the [latest release](https://github.com/niposch/kikitori/releases/latest). Most phones need the file ending in `arm64-v8a.apk`; `universal.apk` is for when you aren't sure.
 2. **Install [Yomitori](https://github.com/niposch/yomitori)** and download its dictionaries (Android 11 or newer). It's for Japanese. Without it, or for another language, words go to any dictionary app that takes text from Android's selection menu; cards need Yomitori.
