@@ -65,9 +65,9 @@ internal class ImmersionSession(
     private val screen = activity.findViewById<ViewGroup>(android.R.id.content)
     private val overlay = SubtitleOverlay(activity, this)
     /** The transcript under the video in portrait, and beside it in full screen */
-    private val below = TranscriptPanel(activity, this, dark = false) { openPanel(false) }
+    private var below = panelBelow()
     private val beside = TranscriptPanel(activity, this, dark = true) { toggleSidePanel() }
-    private val panels = listOf(below, beside)
+    private val panels get() = listOf(below, beside)
     private val buttons = PlayerButtons(controls, this)
     /** Over the video while a line is heard out for its card */
     private val still = ImageView(activity).apply { visibility = View.GONE; setBackgroundColor(0xFF000000.toInt()) }
@@ -99,6 +99,20 @@ internal class ImmersionSession(
         showPlaying()
         place()
         main.post(tick)
+    }
+
+    private fun panelBelow() = TranscriptPanel(activity, this, dark = false) { openPanel(false) }
+
+    /** Between light and dark: the panel goes at once, and comes back in the new colours when the app's page has them */
+    fun recolour() {
+        val said = below.said
+        watchArea.removeView(below)
+        below = panelBelow().apply { showTrack(said); visibility = View.GONE }
+        main.post {
+            watchArea.addView(below, FrameLayout.LayoutParams(-1, -1))
+            showPlaying()
+            place()
+        }
     }
 
     fun close() {

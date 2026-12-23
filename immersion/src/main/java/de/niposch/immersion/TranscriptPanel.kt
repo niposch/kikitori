@@ -111,6 +111,8 @@ internal class TranscriptPanel(context: Context, private val session: ImmersionS
         adapter.notifyDataSetChanged()
     }
 
+    val said: CharSequence get() = about.text
+
     fun say(message: CharSequence) { about.text = message }
 
     fun showLines() = adapter.notifyDataSetChanged()

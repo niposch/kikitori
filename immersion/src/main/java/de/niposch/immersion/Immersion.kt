@@ -60,6 +60,10 @@ object Immersion {
     @JvmStatic
     fun step(by: Int): Boolean = session?.step(by) ?: false
 
+    /** The app is about to give its page the colours of the other theme, which it only does if there's nothing of ours in it */
+    @JvmStatic
+    fun recolour(activity: Activity) { if (activity === this.activity) session?.recolour() }
+
     /** The status bar over the home screen in the colour of the top bar below it. Again whenever the app has set its own */
     @JvmStatic
     fun colourStatusBar(activity: Activity) {
