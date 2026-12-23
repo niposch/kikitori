@@ -480,6 +480,7 @@ internal class ImmersionSession(
     private fun yomitoriFor(track: Track) = Yomitori.installed(activity)?.takeIf { it.fit == Yomitori.Fit.FITS && it.knows(track.language) }
 
     private fun startReady() {
+        slowDown()
         before = player.currentPosition to player.playWhenReady
         player.pause()
         if (readyWords == null && !readyLooking) findReady()
@@ -551,6 +552,7 @@ internal class ImmersionSession(
     /** Only this line; the video goes back to where it was when the tab is left */
     fun playMoment(index: Int) {
         val cue = track?.cues?.getOrNull(index) ?: return
+        slowDown()
         if (before == null) before = player.currentPosition to false
         momentEnd = cue.endMs
         seek(cue.startMs + offset)
