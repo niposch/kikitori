@@ -69,6 +69,11 @@ class FirstStartActivity : Activity() {
         outState.putInt(STEP, step)
     }
 
+    override fun onPause() {
+        super.onPause()
+        asked++ // no more questions until it's back
+    }
+
     override fun onDestroy() {
         worker.shutdownNow()
         super.onDestroy()
@@ -122,19 +127,25 @@ class FirstStartActivity : Activity() {
         }
     }
 
-    private fun askYomitori(yomitori: Yomitori, language: String) {
-        start(getString(R.string.first_checking))
-        val question = asked
+    /** [again]: what's on the page stays until there's an answer */
+    private fun askYomitori(yomitori: Yomitori, language: String, again: Boolean = false) {
+        if (!again) start(getString(R.string.first_checking))
+        val question = ++asked
         worker.execute {
-            val ready = yomitori.hasDictionaryFor(applicationContext, language)
+            val dictionary = yomitori.dictionaryFor(applicationContext, language)
             runOnUiThread {
                 if (question != asked || isDestroyed) return@runOnUiThread
-                if (ready == false) {
+                if (dictionary == Yomitori.Dictionary.COMING) {
+                    start(getString(R.string.first_coming))
+                    text(getString(R.string.first_coming_text))
+                    button(R.string.immersion_done, main = true) { finishSetup() }
+                    page.postDelayed({ if (question == asked) askYomitori(yomitori, language, again = true) }, AGAIN_MS)
+                } else if (dictionary == Yomitori.Dictionary.MISSING) {
                     missing(R.string.first_empty, R.string.first_empty_text, R.string.first_open_yomitori) {
                         packageManager.getLaunchIntentForPackage(yomitori.component.packageName)?.let(::startActivity)
                     }
                 } else {
-                    start(getString(if (ready == true) R.string.first_ready else R.string.first_installed))
+                    start(getString(if (dictionary == Yomitori.Dictionary.THERE) R.string.first_ready else R.string.first_installed))
                     text(getString(R.string.first_try))
                     sentence(yomitori)
                     button(R.string.immersion_done, main = true) { finishSetup() }
@@ -247,6 +258,7 @@ class FirstStartActivity : Activity() {
     internal companion object {
         private const val STEP = "step"
         private const val MOST_WIDE = 560
+        private const val AGAIN_MS = 2000L
 
         fun open(activity: Activity) = activity.startActivity(Intent(activity as Context, FirstStartActivity::class.java))
 

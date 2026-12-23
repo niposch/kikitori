@@ -27,8 +27,10 @@ import java.util.concurrent.Callable
 import java.io.ByteArrayOutputStream
 import java.util.Locale
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import java.util.concurrent.atomic.AtomicInteger
 
 /** The immersion mode of one player screen: its lines, its views, and what playback does at a line's end. */
 internal class ImmersionSession(
@@ -53,7 +55,7 @@ internal class ImmersionSession(
 
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newCachedThreadPool()
-    private var generation = 0
+    @Volatile private var generation = 0
     private var offset = 0L
     private var held = -1 // the line paused after, which stays on screen
     private var resumed = true
@@ -136,6 +138,7 @@ internal class ImmersionSession(
 
     fun close() {
         generation++
+        generation++
         endCatchUp(cancelled = true)
         slowDown()
         main.removeCallbacksAndMessages(null)
@@ -199,16 +202,40 @@ internal class ImmersionSession(
             main.post { if (now == generation) loaded(loaded.getOrNull()?.takeIf { it.cues.isNotEmpty() }) }
             Log.d(TAG, "captions took ${SystemClock.uptimeMillis() - began} ms")
             val other = CaptionLoader.pickTranslation(info.subtitles, source, settings.translation) ?: return@execute
-            val translated = runCatching { CaptionLoader.load(other) }.onFailure { Log.w(TAG, "Translation failed", it) }.getOrNull()
-            main.post {
-                if (now != generation) return@post
-                second = translated
-                untranslated = translated == null
-                if (track != null) panels.forEach { it.say(description()) }
-                panels.forEach { it.showLines() }
-                overlay.show(shownLine(), controlsShown(), again = true)
+            val translated = RETRIES_MS.firstNotNullOfOrNull { wait ->
+                Thread.sleep(wait)
+                if (now != generation) return@execute
+                runCatching { CaptionLoader.load(other) }.onFailure { Log.w(TAG, "Translation failed: $it") }.getOrNull()
             }
+            if (translated != null || !translateInYomitori(now, loaded.getOrNull() ?: return@execute, other.language)) main.post { if (now == generation) translated(translated) }
         }
+    }
+
+    private fun translated(translation: Track?) {
+        second = translation
+        untranslated = translation == null
+        if (track != null) panels.forEach { it.say(description()) }
+        panels.forEach { it.showLines() }
+        overlay.show(shownLine(), controlsShown(), again = true)
+    }
+
+    /** YouTube didn't: line by line on the phone, from the one being said on. False if Yomitori can't */
+    private fun translateInYomitori(now: Int, lines: Track, language: String): Boolean {
+        val yomitori = Yomitori.installed(activity)?.takeIf { it.fit == Yomitori.Fit.FITS && it.knows(lines.language) } ?: return false
+        val done = ArrayList<Cue>()
+        val at = AtomicInteger()
+        val asked = CountDownLatch(1)
+        main.post { at.set(lines.lastStarted(lineTime()).coerceAtLeast(0)); asked.countDown() }
+        asked.await()
+        for (batch in (lines.cues.drop(at.get()) + lines.cues.take(at.get())).chunked(AT_ONCE)) {
+            if (now != generation) return true
+            val texts = yomitori.translate(activity.applicationContext, batch.map { it.text }, lines.language, language) ?: return done.isNotEmpty()
+            batch.zip(texts) { cue, text -> done += cue.copy(text = text) }
+            val soFar = Track(done.toList(), language, automatic = true)
+            main.post { if (now == generation) translated(soFar) }
+        }
+        Log.d(TAG, "${done.size} lines translated by Yomitori")
+        return done.isNotEmpty()
     }
 
     private var available = false
@@ -654,6 +681,10 @@ internal class ImmersionSession(
     companion object {
         const val TAG = "Immersion"
         private const val BRIEFLY_MS = 1_800L
+        /** How long to wait before each try for YouTube's translation, which it often refuses at first */
+        private val RETRIES_MS = listOf(0L, 2_000L, 6_000L)
+        /** Lines translated by Yomitori in one go: they show as they come */
+        private const val AT_ONCE = 12
         private const val TABS_DP = 48
         private const val READING_MS = 5 * 60_000L
         private const val FAILED_SHOWN_MS = 8_000L

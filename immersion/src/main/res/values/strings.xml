@@ -70,6 +70,8 @@
     <string name="first_try">In a video, you can tap any word in the subtitles. Try it here:</string>
     <string name="first_empty">Yomitori needs dictionaries</string>
     <string name="first_empty_text">Open it to download them, then come back.</string>
+    <string name="first_coming">Yomitori is getting its dictionaries</string>
+    <string name="first_coming_text">That takes a minute or two. You can go on already.</string>
     <string name="first_open_yomitori">Open Yomitori</string>
     <string name="first_missing">Get Yomitori</string>
     <string name="first_missing_text">It\'s Kikitori\'s sister app, the dictionary that opens when you tap a word.</string>

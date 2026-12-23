@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Bundle
 
 /**
  * The Yomitori on this device, and whether the two apps understand each other. It says which versions
@@ -22,14 +23,29 @@ internal class Yomitori(val component: ComponentName, newest: Int?, oldest: Int?
     /** Whether it can look up words of [language] (ja, or ja-JP) */
     fun knows(language: String) = language.substringBefore('-').lowercase() in languages
 
+    enum class Dictionary { THERE, COMING, MISSING }
+
     /**
      * Whether it has a dictionary for [language]; null if it doesn't say, as before 6.7.0. It may have
      * to be started for the answer, so not on the main thread.
      */
-    fun hasDictionaryFor(context: Context, language: String): Boolean? = runCatching {
-        context.contentResolver.call(Uri.parse("content://${component.packageName}.status"), "status", null, null)
-            ?.getStringArray("READY")?.contains(language.substringBefore('-').lowercase())
-    }.getOrNull()
+    fun dictionaryFor(context: Context, language: String): Dictionary? = ask(context, "status", null, null)?.let {
+        when {
+            it.getStringArray("READY").orEmpty().contains(language.substringBefore('-').lowercase()) -> Dictionary.THERE
+            it.getBoolean("COMING") -> Dictionary.COMING
+            else -> Dictionary.MISSING
+        }
+    }
+
+    /** [lines] translated on the phone, if it has the models for that; not on the main thread, it takes a moment for each */
+    fun translate(context: Context, lines: List<String>, from: String, to: String): List<String>? =
+        ask(context, "translate", to, Bundle().apply {
+            putString("LANGUAGE", from.substringBefore('-').lowercase())
+            putStringArray("TEXTS", lines.toTypedArray())
+        })?.getStringArray("TEXTS")?.toList()?.takeIf { it.size == lines.size }
+
+    private fun ask(context: Context, what: String, about: String?, extras: Bundle?): Bundle? =
+        runCatching { context.contentResolver.call(Uri.parse("content://${component.packageName}.status"), what, about, extras) }.getOrNull()
 
     companion object {
         /** The versions of the lookup intent this app can send */
