@@ -8,8 +8,10 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
 import android.net.Uri
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import android.view.WindowInsets
 import java.text.BreakIterator
 import java.util.Locale
 import java.util.concurrent.Future
@@ -49,6 +51,8 @@ internal object Lookup {
             .putExtra(EXTRA + "PLAYBACK_TIME", moment.playbackTime)
         moment.textBounds?.let { intent.putExtra(EXTRA + "TEXT_BOUNDS", intArrayOf(it.left, it.top, it.right, it.bottom)) }
         moment.characterBounds?.let { intent.putExtra(EXTRA + "CHARACTER_BOUNDS", it) }
+        // Else Yomitori's window brings it back, over the transcript's buttons
+        if (Build.VERSION.SDK_INT >= 30 && activity.window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.statusBars()) == false) intent.putExtra(EXTRA + "HIDE_STATUS_BAR", true)
         val uris = MomentProvider.offer(activity, moment)
         uris.first?.let { intent.putExtra(EXTRA + "PICTURE", it) }
         uris.second?.let { intent.putExtra(EXTRA + "AUDIO", it) }
