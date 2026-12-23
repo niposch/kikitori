@@ -41,6 +41,7 @@ internal class ImmersionSession(
     private val holdsSpeed: Callable<Boolean>,
 ) {
     val settings = Settings(activity)
+    private var on = settings.enabled
     var track: Track? = null
         private set
     private var second: Track? = null
@@ -73,6 +74,7 @@ internal class ImmersionSession(
         (background as android.graphics.drawable.GradientDrawable).setColor(0xE0202020.toInt())
         setOnClickListener { openPanel(true) }
     }
+    private val switch = ModeSwitch(controls, this)
     /** Over the video while a line is heard out for its card */
     private val still = ImageView(activity).apply { visibility = View.GONE; setBackgroundColor(0xFF000000.toInt()) }
 
@@ -100,6 +102,7 @@ internal class ImmersionSession(
         // Over the whole screen rather than in the video's box, whose swipes would take the list's
         screen.addView(beside, FrameLayout.LayoutParams(0, -1, Gravity.END))
         player.addListener(listener)
+        switch.show(on)
         place()
         main.post(tick)
     }
@@ -111,6 +114,7 @@ internal class ImmersionSession(
         main.removeCallbacksAndMessages(null)
         player.removeListener(listener)
         stockSubtitles?.alpha = 1f
+        switch.remove()
         for (view in listOf(still, overlay)) videoArea.removeView(view)
         for (view in listOf(below, opener)) watchArea.removeView(view)
         screen.removeView(beside)
@@ -129,7 +133,16 @@ internal class ImmersionSession(
 
     fun retry() { if (track == null) load() }
 
+    fun toggleMode() {
+        settings.enabled = !settings.enabled
+        load()
+        Toast.makeText(activity, if (settings.enabled) R.string.immersion_is_on else R.string.immersion_is_off, Toast.LENGTH_SHORT).show()
+    }
+
     private fun load() {
+        on = settings.enabled
+        switch.show(on)
+        slowDown()
         val info = video ?: return
         val now = ++generation
         track = null
@@ -328,6 +341,7 @@ internal class ImmersionSession(
 
     fun resumed() {
         resumed = true
+        if (on != settings.enabled) load() // switched in the app's settings meanwhile
         endCatchUp(cancelled = true)
         if (away) {
             away = false

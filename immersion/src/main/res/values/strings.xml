@@ -3,6 +3,8 @@
     <string name="immersion_title">Immersion</string>
     <string name="immersion_summary">Subtitles to tap, line by line playback, cards</string>
     <string name="immersion_enabled">Immersion mode</string>
+    <string name="immersion_is_on">Immersion on</string>
+    <string name="immersion_is_off">Immersion off</string>
     <string name="immersion_previous">Previous line</string>
     <string name="immersion_replay">Say this line again</string>
     <string name="immersion_next">Next line</string>

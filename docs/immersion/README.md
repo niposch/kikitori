@@ -17,7 +17,7 @@ NewTube for learning a language from videos, and the sister app of Yomitori, the
 
 **Cards.** With Yomitori, a lookup takes along the frame, the line's sound and a link to the moment. If the sound hasn't played yet, the app plays that line muted behind a still picture while the dictionary is in front, then goes back. Any other dictionary app gets the word (Android's *process text*).
 
-Settings → Immersion turns it all off: then the player is NewTube's. In picture-in-picture nothing of it shows.
+**Ordinary watching.** The bird among the player's buttons, before CC, turns the mode off and on (filled: on), and it stays so for the next videos; held, it opens the settings, which have the switch too. Off, the player is NewTube's but for the bird. In picture-in-picture nothing of it shows.
 
 ## How it hangs on NewTube
 
@@ -64,4 +64,5 @@ Debug builds log what the mode does: `adb logcat -s Immersion`.
 | `LineFollower` | When to pause, repeat, hurry or skip |
 | `AudioTap` | The last sound played, and a line of it as an M4A |
 | `TranscriptPanel`, `SubtitleOverlay`, `CueTextView` | The transcript, the line over the video, a line whose characters can be tapped |
+| `ModeSwitch` | The bird. It finds CC's button (`mobile_player_subtitles`) by its name |
 | `Lookup` | The intent to Yomitori (its `docs/lookup-intent.md`) and the provider for the files |
