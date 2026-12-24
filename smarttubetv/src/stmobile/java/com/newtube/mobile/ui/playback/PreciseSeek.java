@@ -55,6 +55,7 @@ final class PreciseSeek {
     private final ImageButton mPlay;
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private final Runnable mSeekTimeout = this::onSeekSettled;
+    private final Runnable mDismiss = () -> dismiss(true);
     private final int[] mInsets = new int[4];
 
     @Nullable
@@ -79,6 +80,22 @@ final class PreciseSeek {
         public void onPlaybackStateChanged(int state) {
             if (state == Player.STATE_READY || state == Player.STATE_ENDED) {
                 onSeekSettled();
+            }
+        }
+
+        @Override
+        public void onPositionDiscontinuity(@NonNull Player.PositionInfo oldPosition,
+                @NonNull Player.PositionInfo newPosition, int reason) {
+            if (reason == Player.DISCONTINUITY_REASON_SEEK
+                    && Math.abs(newPosition.positionMs - mSoughtMs) > 1) {
+                onMovedOutside();
+            }
+        }
+
+        @Override
+        public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+            if (playWhenReady) {
+                onMovedOutside();
             }
         }
     };
@@ -241,12 +258,24 @@ final class PreciseSeek {
         seekOn();
     }
 
+    /**
+     * Someone else moved or started the video (a notification button, a chapter): it is theirs now, and
+     * the strip would go on showing its old time. Closed only once their call is through: whoever
+     * seeks may put back the seek parameters it found, which are this mode's while it is open.
+     */
+    private void onMovedOutside() {
+        mStrip.stop();
+        mSoughtMs = mStrip.getPosition(); // no look of ours goes over their seek
+        mHandler.post(mDismiss);
+    }
+
     /** Play from the frame under the line. */
     void finish(boolean play) {
         if (mOpen) {
             // Still exact here: the host's own seek lands on this frame, not on a key frame near it.
             long position = mStrip.getPosition();
             if (mPlayer != null && position != mSoughtMs) {
+                mSoughtMs = position;
                 mPlayer.seekTo(position);
             }
             close();
@@ -258,6 +287,7 @@ final class PreciseSeek {
     void cancel() {
         if (mOpen) {
             if (mPlayer != null && mSoughtMs != mOriginMs) {
+                mSoughtMs = mOriginMs;
                 mPlayer.seekTo(mOriginMs);
             }
             boolean play = mWasPlaying;
@@ -284,6 +314,7 @@ final class PreciseSeek {
     private void close() {
         mOpen = false;
         mHandler.removeCallbacks(mSeekTimeout);
+        mHandler.removeCallbacks(mDismiss);
         mSeeking = false;
         mStrip.stop();
         if (mPlayer != null) {
