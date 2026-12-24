@@ -5822,16 +5822,20 @@ public class MobilePlaybackActivity extends MobileActivity
             return;
         }
         if (mFullscreenSwipe == SWIPE_PULL_TO_FULLSCREEN) {
-            // The video grows down after the finger and the page makes room for it.
-            View page = findViewById(R.id.mobile_watch_area);
-            if (page != null) {
-                page.setTranslationY(pulled);
+            // As YouTube's: the page goes with the finger, darkening on its way out, and the video
+            // stays in the middle of the black it leaves.
+            android.widget.FrameLayout page = findViewById(R.id.mobile_watch_area);
+            if (page == null) {
+                return;
             }
-            float grown = 1f + pulled / Math.max(1, mVideoArea.getHeight());
-            mVideoArea.setPivotX(mVideoArea.getWidth() / 2f);
-            mVideoArea.setPivotY(0f);
-            mVideoArea.setScaleX(grown);
-            mVideoArea.setScaleY(grown);
+            pulled = Math.min(Math.max(0f, px), page.getHeight());
+            page.setTranslationY(pulled);
+            int dim = Math.round(255 * pulled / Math.max(1, page.getHeight()));
+            page.setForeground(dim > 0 ? new android.graphics.drawable.ColorDrawable(dim << 24) : null);
+            if (page.getParent() instanceof View) {
+                ((View) page.getParent()).setBackgroundColor(pulled > 0 ? 0xFF000000 : 0);
+            }
+            mVideoArea.setTranslationY(pulled / 2f);
             return;
         }
         float shrink = Math.min(1f, pulled / (FULLSCREEN_PULL_SCALE_DP * getResources().getDisplayMetrics().density));
@@ -5927,6 +5931,7 @@ public class MobilePlaybackActivity extends MobileActivity
             mFullscreenMagnet.finish(); // a configuration change mid-drag: its catch-up spring stops too
         }
         if (mFullscreenSwipe != 0) {
+            applyFullscreenPull(0f);
             View page = findViewById(R.id.mobile_watch_area);
             if (page != null) {
                 page.setTranslationY(0f);

@@ -46,12 +46,16 @@ YouTube 21.18, measured:
 - **Down out of fullscreen:** commits ~150 dp. The video shrinks to 0.95 within ~40 dp and slides
   down at 0.84x the finger, stopping dead at 30% of the screen height.
 - Speed never commits either one; neither vibrates.
+- **The page pulled down into fullscreen** (YouTube 20.10, phone size): the page goes with the
+  finger and darkens, the video keeps its size in the middle of the black between. It commits past
+  about half the page's height, by distance alone. On a tablet on its side YouTube has no such pull.
 
 Here, both stick and let go like the minimize drag (`MagneticDrag`: 75% follow, one click at
 72 dp, a flick over 800 dp/s also goes). That is the app's drag language since the haptics round,
 and it says when letting go will act. Leaving fullscreen looks like YouTube's (0.95, capped at
 30%). Entering, YouTube shows nothing, so here the page slides up beneath the video, with the
-same 30% cap. The commit is `toggleFullscreen()`, the button's own, and the pull comes off in
+same 30% cap. The page pulled down looks like YouTube's and commits at the same 72 dp as the
+others; it also works beside the tablet's Up next column. The commit is `toggleFullscreen()`, the button's own, and the pull comes off in
 `onConfigurationChanged` (700 ms fallback when no rotation comes).
 
 ## Brightness and volume
