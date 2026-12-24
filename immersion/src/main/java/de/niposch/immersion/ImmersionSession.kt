@@ -545,7 +545,7 @@ internal class ImmersionSession(
             val yomitori = yomitoriFor(track)
             val found = yomitori?.words(context, texts, track.language)
             val split = SystemClock.uptimeMillis()
-            val words = found?.let { yomitori.withMeanings(context, GetReady.words(it, track.cues, CANDIDATES)) }
+            val words = found?.let { yomitori.withMeanings(context, GetReady.words(it, track.cues, CANDIDATES, track.automatic)) }
             main.post { if (now == generation) { readyWords = words; showReady() } }
             val meant = SystemClock.uptimeMillis()
             val grammar = if (words == null) emptyList() else GetReady.grammar(yomitori.grammar(context, texts, track.language), track.cues, CANDIDATES)

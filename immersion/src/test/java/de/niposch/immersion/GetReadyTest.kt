@@ -8,7 +8,7 @@ class GetReadyTest {
 
     private fun word(line: Int, said: String, word: String = said, reading: String = said, rank: Int = 5000, state: Int = -1): LineWord {
         val at = cues[line].text.indexOf(said)
-        return LineWord(line, at, at + said.length, word, reading, rank, state)
+        return LineWord(line, maxOf(at, 0), maxOf(at, 0) + said.length, word, reading, rank, state)
     }
 
     private fun chosen(vararg words: LineWord, anki: Boolean = false) = GetReady.words(LineWords(words.toList(), anki), cues, 10)
@@ -41,6 +41,14 @@ class GetReadyTest {
         assertEquals(0, chosen(word(3, "ぬか床", rank = 0)).size)
         assertEquals(0, chosen(word(3, "ぬか", word = "ぬか")).size)
     }
+
+    @Test fun whatIsMisheardForARarerWordIsLeftOut() {
+        val found = LineWords(listOf(word(3, "発行", reading = "はっこう", rank = 4000), word(1, "発酵", reading = "はっこう", rank = 15000)), anki = false)
+        assertEquals(listOf("発酵"), GetReady.words(found, cues, 10, automatic = true).map { it.key })
+        assertEquals(2, GetReady.words(found, cues, 10).size)
+    }
+
+    @Test fun loanwordsAreLeftOut() = assertEquals(0, chosen(word(0, "レストラン"), word(1, "レストラン")).size)
 
     @Test fun grammarBetweenTheBasicsAndTheRare() {
         fun grammar(id: String, level: Int, line: Int) = LineGrammar(line, 0, 2, id, id, "", level)

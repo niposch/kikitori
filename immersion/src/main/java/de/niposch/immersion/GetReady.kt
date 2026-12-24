@@ -27,14 +27,21 @@ internal class Preview(val key: String, val title: String, val reading: String?,
 
 /** Chooses, of all that's said in a video, the little that helps most to have seen before. */
 internal object GetReady {
-    /** [most] previews of words that are probably new, the most helpful first, still without a meaning */
-    fun words(found: LineWords, cues: List<Cue>, most: Int): List<Preview> {
+    /**
+     * [most] previews of words that are probably new, the most helpful first, still without a meaning. In
+     * [automatic] captions, of words that sound the same only the rarest: the commoner is likely misheard for it (発行 for 発酵)
+     */
+    fun words(found: LineWords, cues: List<Cue>, most: Int, automatic: Boolean = false): List<Preview> {
         val byWord = found.all.filter { it.line in cues.indices }.groupBy { it.word to it.reading }
-        val new = byWord.filterValues { places -> isNew(places, found.anki) }
+        val new = byWord.filterValues { places -> isNew(places, found.anki) }.let { new ->
+            if (automatic) new.values.groupBy { it.first().reading }.values.map { same -> same.maxBy(::rank) }.associateBy { it.first().word to it.first().reading } else new
+        }
         val newIn = new.values.flatten().groupingBy { it.line }.eachCount()
+        val shown = HashSet<Int>()
         return new.values.sortedByDescending(::worth).take(most).map { places ->
             // The line that's easiest to follow: with few other new words, and neither a scrap nor a speech
-            val best = places.minBy { newIn.getValue(it.line) * OTHER_WORD + abs(cues[it.line].text.length - GOOD_LENGTH) }
+            val best = places.minBy { newIn.getValue(it.line) * OTHER_WORD + abs(cues[it.line].text.length - GOOD_LENGTH) + if (it.line in shown) SHOWN else 0 }
+            shown += best.line
             val said = cues[best.line].text.substring(best.start, best.end)
             // As it's written here: やっぱり isn't shown as 矢っ張り
             val title = if (said.all(::isKana)) best.reading else best.word
@@ -47,36 +54,46 @@ internal object GetReady {
         val word = places.first()
         if (word.state > 0) return false // has cards that were studied
         val rank = places.map { it.rank }.filter { it > 0 }.minOrNull()
-        if (word.state < 0 && rank != null && rank <= if (anki) SURELY_KNOWN else PROBABLY_KNOWN) return false
+        if (word.state < 0 && rank != null && rank <= if (hiragana(word.word)) KNOWN_IN_HIRAGANA else if (anki) SURELY_KNOWN else PROBABLY_KNOWN) return false
+        // Mostly English, and heard as that
+        if (word.word.all { it in 'ァ'..'ヿ' }) return false
         // A few kana are as often a sound or a word split wrongly
         if (word.reading.length == 1 || word.word.all(::isKana) && word.word.length <= 2) return false
-        if (word.word.all { it in 'ぁ'..'ゖ' || it == 'ー' } && places.size < 2) return false
+        if (hiragana(word.word) && (places.size < 2 || word.word[0] == 'っ')) return false
         // In no list and said once: a name, or misheard
         return rank != null || places.size > 1
     }
 
-    /** Said often in this video counts most, then how common it is anywhere */
+    /** Said often in this video counts most, then how common it is anywhere. Words in hiragana are mostly met early, or are others split wrongly (それに比べると) */
     private fun worth(places: List<LineWord>): Double {
-        val rank = places.map { it.rank }.filter { it > 0 }.minOrNull() ?: UNRANKED
-        return 1.5 * ln(places.size.toDouble()) - 0.5 * ln(rank / 1000.0)
+        return 1.5 * ln(places.size.toDouble()) - 0.5 * ln(rank(places) / 1000.0) - if (hiragana(places.first().word)) IN_HIRAGANA else 0.0
     }
 
-    /** The same for grammar: what learners meet after the basics (N5) and before what's only written (N1) */
+    /** The same for grammar: what learners meet after the basics (N5) and before what's only written (N1). What's said all the time is known soon anyway, so that counts little */
     fun grammar(found: List<LineGrammar>, cues: List<Cue>, most: Int): List<Preview> = found.filter { it.line in cues.indices && it.level in 1..4 }
         .groupBy { it.id }.values
-        .sortedByDescending { places -> ln(places.size.toDouble()) + places.first().level * 0.7 }
+        .sortedByDescending { places -> 0.3 * ln(minOf(places.size, 4).toDouble()) + LEVELS.getValue(places.first().level) }
         .take(most)
         .map { places ->
             val best = places.minBy { abs(cues[it.line].text.length - GOOD_LENGTH) }
             Preview(best.id, best.name, null, best.meaning, places.size, best.line, best.start, best.end)
         }
 
+    private fun rank(places: List<LineWord>) = places.map { it.rank }.filter { it > 0 }.minOrNull() ?: UNRANKED
+
+    private fun hiragana(word: String) = word.all { it in 'ぁ'..'ゖ' || it == 'ー' }
+
     private fun isKana(c: Char) = c in 'ぁ'..'ヿ'
 
     /** Ranks up to which a word without a card is taken to be known: with Anki few are, as a deck of the basics has the rest */
     private const val SURELY_KNOWN = 500
     private const val PROBABLY_KNOWN = 1500
+    /** こんにちは, それに: met early, even without a card */
+    private const val KNOWN_IN_HIRAGANA = 5000
     private const val UNRANKED = 50_000
     private const val GOOD_LENGTH = 16
     private const val OTHER_WORD = 12
+    private const val IN_HIRAGANA = 1.5
+    private const val SHOWN = 1000
+    private val LEVELS = mapOf(4 to 0.8, 3 to 1.0, 2 to 0.6, 1 to 0.0)
 }
