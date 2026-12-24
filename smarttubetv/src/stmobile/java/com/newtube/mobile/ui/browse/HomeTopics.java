@@ -37,11 +37,13 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * NEWTUBE(topics): the row of topic chips over Home, like YouTube's: All, then YouTube's topic
- * pages, then the user's own topics, each a search. The pencil beside the row removes any of them,
- * brings the removed ones back and adds new ones ({@link TopicsSheet}). YouTube's own chips are personal and come only
- * with its web and app home feeds, which refuse this app's TV sign-in; the topic pages and search
- * work for everyone.
+ * NEWTUBE(topics): the row of topic chips over Home, like YouTube's: All, then the
+ * user's own topics, each a search, then a few of YouTube's topic pages, and a chip that adds one.
+ * The pencil beside the row removes any of them and offers the rest ({@link TopicsSheet}).
+ *
+ * <p>YouTube's own chips come only with its web and app home feeds, which answer this app's TV
+ * sign-in with HTTP 400 (checked 2026-12-24). What the TV home feed has instead, a shelf of searches
+ * picked for the account, was tried and dropped: the topics weren't any good.</p>
  *
  * <p>A chip shows its topic as a section of {@link BrowsePresenter} on the Home tab, so loading,
  * paging, errors and the feed cache are the ones every section has.</p>
@@ -55,6 +57,9 @@ final class HomeTopics {
     private static final String KEY_OWN = "own";
     /** Keys of the topics the user took out of the row ({@link Topic#key}). */
     private static final String KEY_REMOVED = "removed";
+    /** Until the user changes the row: a few topics in it, the others offered in the sheet. */
+    private static final String REMOVED_AT_FIRST = TextUtils.join("\n", new String[] {
+            stockKey(MediaGroup.TYPE_GAMING), stockKey(MediaGroup.TYPE_LIVE), stockKey(MediaGroup.TYPE_SPORTS)});
     private static final int MAX_OWN = 20;
     private static final int MAX_LENGTH = 60;
     /** Sections without an id of their own (MediaGroup's end at 22, Downloads is 200). */
@@ -139,6 +144,11 @@ final class HomeTopics {
     private void rebuild() {
         mShown.clear();
         mRemoved.clear();
+        ContentService content = YouTubeServiceManager.instance().getContentService();
+        for (String text : stored(KEY_OWN)) {
+            mPresenter.addTopic(ownId(text), text, content.getSearchObserve(text));
+            mShown.add(new Topic(text, ownId(text), text));
+        }
         Set<String> removed = new LinkedHashSet<>(stored(KEY_REMOVED));
         // Trending is gone from YouTube; Kids has an app and an account of its own.
         for (int id : new int[] {MediaGroup.TYPE_MUSIC, MediaGroup.TYPE_GAMING, MediaGroup.TYPE_NEWS,
@@ -148,16 +158,11 @@ final class HomeTopics {
                 place(new Topic(stockKey(id), id, section.getTitle()), removed);
             }
         }
-        ContentService content = YouTubeServiceManager.instance().getContentService();
         // No Movies: YouTube's page for them (FEtopics_movies) is its film shop, with next to nothing
         // that plays here.
         String podcasts = mActivity.getString(R.string.mobile_topic_podcasts);
         mPresenter.addTopic(PODCASTS_ID, podcasts, content.getChannelObserve(BROWSE_PODCASTS));
         place(new Topic(stockKey(PODCASTS_ID), PODCASTS_ID, podcasts), removed);
-        for (String text : stored(KEY_OWN)) {
-            mPresenter.addTopic(ownId(text), text, content.getSearchObserve(text));
-            mShown.add(new Topic(text, ownId(text), text));
-        }
         for (String text : mJustRemovedOwn) {
             mRemoved.add(new Topic(text, ownId(text), text));
         }
@@ -171,6 +176,10 @@ final class HomeTopics {
                 return true;
             });
         }
+        TextView add = createChip("+ " + mActivity.getString(R.string.mobile_topic_add));
+        add.setContentDescription(mActivity.getString(R.string.mobile_topic_add));
+        add.setOnClickListener(v -> askForTopic(() -> { }));
+        mChips.addView(add);
     }
 
     private void place(Topic topic, Set<String> removed) {
@@ -247,7 +256,7 @@ final class HomeTopics {
     }
 
     private List<String> stored(String name) {
-        String stored = prefs().getString(name, "");
+        String stored = prefs().getString(name, KEY_REMOVED.equals(name) ? REMOVED_AT_FIRST : "");
         return TextUtils.isEmpty(stored) ? new ArrayList<>() : new ArrayList<>(Arrays.asList(stored.split("\n")));
     }
 
@@ -277,7 +286,7 @@ final class HomeTopics {
         // The dialog with a text field; the plain one paints its positive button as a warning.
         AlertDialog dialog = new MaterialAlertDialogBuilder(mActivity, R.style.MobileCastCodeDialog)
                 .setTitle(R.string.mobile_topic_add)
-                .setMessage(R.string.mobile_topic_add_message)
+                .setMessage(R.string.immersion_topic_add) // IMMERSION: mobile_topic_add_message, and the language
                 .setView(frame)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(android.R.string.ok, (d, which) -> add(input.getText().toString(), onAdded))

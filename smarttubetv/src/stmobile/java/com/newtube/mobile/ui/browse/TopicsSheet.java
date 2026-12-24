@@ -14,7 +14,7 @@ import com.liskovsoft.smartyoutubetv2.tv.R;
 
 /**
  * NEWTUBE(topics): changes Home's topic chips. The topics in the row come first, each with a cross
- * that removes it; the removed ones follow, each with a plus that brings it back.
+ * that removes it; the others follow, each with a plus that puts it there.
  */
 final class TopicsSheet {
     private final Activity mActivity;
@@ -58,7 +58,7 @@ final class TopicsSheet {
     private void addHeader() {
         TextView header = (TextView) LayoutInflater.from(mActivity)
                 .inflate(R.layout.item_mobile_topic_header, mList, false);
-        header.setText(R.string.mobile_topics_removed);
+        header.setText(R.string.mobile_topics_more);
         mList.addView(header);
     }
 

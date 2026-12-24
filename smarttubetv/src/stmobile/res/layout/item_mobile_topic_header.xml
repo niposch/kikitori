@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- NEWTUBE(topics): over the removed topics in the sheet that changes Home's chips (TopicsSheet). -->
+<!-- NEWTUBE(topics): over the topics not in the row, in the sheet that changes Home's chips (TopicsSheet). -->
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
