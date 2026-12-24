@@ -103,6 +103,7 @@ internal class Yomitori(val component: ComponentName, newest: Int?, oldest: Int?
         private const val META = "de.niposch.yomitori.lookup."
         private const val RELEASE = "de.niposch.yomitori"
         private const val DEBUG = "$RELEASE.debug"
+        private const val READY = "$RELEASE.ready"
 
         /** What [newest] and [oldest] of Yomitori's mean for an app that can send [ours]. None: from before it said so */
         fun fit(newest: Int?, oldest: Int?, ours: IntRange = OLDEST..NEWEST): Fit = when {
@@ -111,8 +112,8 @@ internal class Yomitori(val component: ComponentName, newest: Int?, oldest: Int?
             else -> Fit.FITS
         }
 
-        /** A debug build looks for Yomitori's debug build first, a release for the release */
-        fun preferred(debug: Boolean) = if (debug) listOf(DEBUG, RELEASE) else listOf(RELEASE, DEBUG)
+        /** This experiment's debug build looks for Yomitori's of the same first, then its debug build, a release for the release */
+        fun preferred(debug: Boolean) = if (debug) listOf(READY, DEBUG, RELEASE) else listOf(RELEASE, DEBUG)
 
         fun installed(context: Context): Yomitori? {
             val found = context.packageManager
