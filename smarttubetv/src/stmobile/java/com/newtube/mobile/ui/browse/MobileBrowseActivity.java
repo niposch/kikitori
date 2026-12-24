@@ -217,6 +217,8 @@ public class MobileBrowseActivity extends MobileActivity
     private final List<BrowseSection> mSections = new ArrayList<>();
     private final List<Video> mCurrentVideos = new ArrayList<>();
     private int mCurrentSectionId = -1;
+    /** NEWTUBE(topics): the chips over Home; a topic they show belongs to Home's tab. */
+    private HomeTopics mTopics;
     private boolean mProgressShowing;
     private boolean mSuppressNavCallback;
     private int mLastPaginationTriggerCount = -1;
@@ -267,6 +269,11 @@ public class MobileBrowseActivity extends MobileActivity
         setupCastButton();
 
         mPresenter = BrowsePresenter.instance(this);
+        mTopics = new HomeTopics(this, sectionId -> {
+            mSectionFromYou = false;
+            onSectionChosen(sectionId);
+        });
+        mTopics.setup(mPresenter);
         mPresenter.setView(this);
         mPresenter.onViewInitialized();
         // The presenter just reported every section; build the bar ONCE, now, so the first
@@ -1030,6 +1037,9 @@ public class MobileBrowseActivity extends MobileActivity
         mContentSwipe.setImportantForAccessibility(a11y);
         mFeedSkeleton.setImportantForAccessibility(a11y);
         mErrorContainer.setImportantForAccessibility(a11y);
+        if (mTopics != null) {
+            mTopics.setImportantForAccessibility(a11y);
+        }
 
         boolean subScreen = mSectionFromYou && !mYouShowing
                 && mBottomNav.getMenu().findItem(toMenuItemId(mCurrentSectionId)) == null;
@@ -1353,12 +1363,26 @@ public class MobileBrowseActivity extends MobileActivity
      * You-panel row has no tab of its own; the You tab simply stays selected (YouTube-style).
      */
     private void syncNavHighlight(int sectionId) {
-        int itemId = toMenuItemId(sectionId);
+        syncTopics();
+        int itemId = toMenuItemId(isTopic(sectionId) ? MediaGroup.TYPE_HOME : sectionId);
 
         if (mBottomNav.getMenu().findItem(itemId) != null && mBottomNav.getSelectedItemId() != itemId) {
             mSuppressNavCallback = true;
             mBottomNav.setSelectedItemId(itemId);
             mSuppressNavCallback = false;
+        }
+    }
+
+    /** NEWTUBE(topics): a topic of Home's chips - not the same section opened from its You row. */
+    private boolean isTopic(int sectionId) {
+        return mTopics != null && !mSectionFromYou && mTopics.contains(sectionId)
+                && mBottomNav.getMenu().findItem(toMenuItemId(sectionId)) == null;
+    }
+
+    private void syncTopics() {
+        if (mTopics != null) {
+            mTopics.show(mCurrentSectionId == MediaGroup.TYPE_HOME || isTopic(mCurrentSectionId),
+                    mCurrentSectionId);
         }
     }
 
@@ -1762,6 +1786,8 @@ public class MobileBrowseActivity extends MobileActivity
         int itemId;
         if (mYouShowing) {
             itemId = YOU_ITEM_ID;
+        } else if (isTopic(mCurrentSectionId) && menu.findItem(toMenuItemId(MediaGroup.TYPE_HOME)) != null) {
+            itemId = toMenuItemId(MediaGroup.TYPE_HOME);
         } else if (mCurrentSectionId >= 0 && menu.findItem(toMenuItemId(mCurrentSectionId)) != null) {
             itemId = toMenuItemId(mCurrentSectionId);
         } else {
@@ -2070,6 +2096,12 @@ public class MobileBrowseActivity extends MobileActivity
         // parent surface), like YouTube's You-tab sub-screens.
         if (mSectionFromYou && !mYouShowing) {
             showYouPanel();
+            return;
+        }
+
+        // NEWTUBE(topics): Home's tab is lit already, so its chips lead back to the whole feed.
+        if (!mYouShowing && isTopic(mCurrentSectionId)) {
+            onSectionChosen(MediaGroup.TYPE_HOME);
             return;
         }
 
