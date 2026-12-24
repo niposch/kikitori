@@ -34,14 +34,16 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 /**
  * NEWTUBE(topics): the row of topic chips over Home, like YouTube's: All, then the
- * user's own topics and those YouTube picks for the account ({@link AccountTopics}), each a search,
- * then YouTube's topic pages. The pencil beside the row removes any of them, brings the removed
- * ones back and adds new ones ({@link TopicsSheet}).
+ * user's own topics, each a search, then a few of YouTube's topic pages, and a chip that adds one.
+ * The pencil beside the row removes any of them and offers the rest ({@link TopicsSheet}).
+ *
+ * <p>YouTube's own chips come only with its web and app home feeds, which answer this app's TV
+ * sign-in with HTTP 400 (checked 2026-12-24). What the TV home feed has instead, a shelf of searches
+ * picked for the account, was tried and dropped: the topics weren't any good.</p>
  *
  * <p>A chip shows its topic as a section of {@link BrowsePresenter} on the Home tab, so loading,
  * paging, errors and the feed cache are the ones every section has.</p>
@@ -55,11 +57,14 @@ final class HomeTopics {
     private static final String KEY_OWN = "own";
     /** Keys of the topics the user took out of the row ({@link Topic#key}). */
     private static final String KEY_REMOVED = "removed";
+    /** Until the user changes the row: a few topics in it, the others offered in the sheet. */
+    private static final String REMOVED_AT_FIRST = stockKey(MediaGroup.TYPE_GAMING)
+            + "\n" + stockKey(MediaGroup.TYPE_LIVE) + "\n" + stockKey(MediaGroup.TYPE_SPORTS);
     private static final int MAX_OWN = 20;
     private static final int MAX_LENGTH = 60;
     /** Sections without an id of their own (MediaGroup's end at 22, Downloads is 200). */
     private static final int PODCASTS_ID = 210;
-    private static final int SEARCH_ID_BASE = 1_000;
+    private static final int OWN_ID_BASE = 1_000;
 
     private static final String BROWSE_PODCASTS = "FEtopics_podcasts";
 
@@ -69,9 +74,6 @@ final class HomeTopics {
     private final LinearLayout mChips;
     private final Host mHost;
     private final Map<Integer, TextView> mViews = new LinkedHashMap<>();
-    private final AccountTopics mAccountTopics;
-    /** Whose topics the row shows; null when signed out. */
-    private String mAccount;
     private final List<Topic> mShown = new ArrayList<>();
     private final List<Topic> mRemoved = new ArrayList<>();
     /** The user's own topics removed since the sheet opened: gone for good once it opens again. */
@@ -81,7 +83,7 @@ final class HomeTopics {
 
     /** A topic of the row, or one the user took out of it. */
     static final class Topic {
-        /** Tells topics apart across app starts: the text of a search, or {@link #stockKey}. */
+        /** Tells topics apart across app starts: an own topic's text, or {@link #stockKey}. */
         final String key;
         final int id;
         final String title;
@@ -97,7 +99,6 @@ final class HomeTopics {
         mActivity = activity;
         mHost = host;
         mRow = activity.findViewById(R.id.mobile_topics);
-        mAccountTopics = new AccountTopics(activity, PREFS_NAME);
         mScroll = activity.findViewById(R.id.mobile_topics_scroll);
         mChips = activity.findViewById(R.id.mobile_topic_chips);
         activity.findViewById(R.id.mobile_topics_edit).setOnClickListener(v -> {
@@ -111,28 +112,6 @@ final class HomeTopics {
     void setup(@NonNull BrowsePresenter presenter) {
         mPresenter = presenter;
         rebuild();
-    }
-
-    /** Home has fresh content: from this account, whose topics may be due. */
-    void onHomeLoaded() {
-        if (!Objects.equals(mAccount, AccountTopics.currentAccount())) {
-            mJustRemovedOwn.clear();
-            rebuild();
-            leaveIfGone();
-        }
-        mAccountTopics.refreshIfStale(mAccount, () -> {
-            if (!mActivity.isFinishing() && !mActivity.isDestroyed()) {
-                rebuild();
-                leaveIfGone();
-            }
-        });
-    }
-
-    /** The topic on screen left the row (another account's, or pushed out by newer ones). */
-    private void leaveIfGone() {
-        if (mRow.getVisibility() == View.VISIBLE && !mViews.containsKey(mSelectedId)) {
-            mHost.onTopicChosen(MediaGroup.TYPE_HOME);
-        }
     }
 
     /** Covered by the You panel, the row must not be read out behind it. */
@@ -166,13 +145,9 @@ final class HomeTopics {
         mShown.clear();
         mRemoved.clear();
         ContentService content = YouTubeServiceManager.instance().getContentService();
-        mAccount = AccountTopics.currentAccount();
-        List<String> own = stored(KEY_OWN);
-        Set<String> searches = new LinkedHashSet<>(own);
-        searches.addAll(mAccountTopics.topics(mAccount));
-        for (String text : searches) {
-            mPresenter.addTopic(searchId(text), text, content.getSearchObserve(text));
-            mShown.add(new Topic(text, searchId(text), text));
+        for (String text : stored(KEY_OWN)) {
+            mPresenter.addTopic(ownId(text), text, content.getSearchObserve(text));
+            mShown.add(new Topic(text, ownId(text), text));
         }
         Set<String> removed = new LinkedHashSet<>(stored(KEY_REMOVED));
         // Trending is gone from YouTube; Kids has an app and an account of its own.
@@ -188,11 +163,8 @@ final class HomeTopics {
         String podcasts = mActivity.getString(R.string.mobile_topic_podcasts);
         mPresenter.addTopic(PODCASTS_ID, podcasts, content.getChannelObserve(BROWSE_PODCASTS));
         place(new Topic(stockKey(PODCASTS_ID), PODCASTS_ID, podcasts), removed);
-        Set<String> removedSearches = new LinkedHashSet<>(mJustRemovedOwn);
-        removedSearches.addAll(mAccountTopics.removed(mAccount));
-        removedSearches.removeAll(searches);
-        for (String text : removedSearches) {
-            mRemoved.add(new Topic(text, searchId(text), text));
+        for (String text : mJustRemovedOwn) {
+            mRemoved.add(new Topic(text, ownId(text), text));
         }
 
         mChips.removeAllViews();
@@ -204,6 +176,10 @@ final class HomeTopics {
                 return true;
             });
         }
+        TextView add = createChip("+ " + mActivity.getString(R.string.mobile_topic_add_chip));
+        add.setContentDescription(mActivity.getString(R.string.mobile_topic_add));
+        add.setOnClickListener(v -> askForTopic(() -> { }));
+        mChips.addView(add);
     }
 
     private void place(Topic topic, Set<String> removed) {
@@ -239,19 +215,14 @@ final class HomeTopics {
     }
 
     void remove(Topic topic) {
-        if (topic.id < SEARCH_ID_BASE) {
+        List<String> own = stored(KEY_OWN);
+        if (own.remove(topic.key)) {
+            mJustRemovedOwn.add(topic.key);
+            store(KEY_OWN, own);
+        } else {
             List<String> removed = stored(KEY_REMOVED);
             removed.add(topic.key);
             store(KEY_REMOVED, removed);
-        } else {
-            List<String> own = stored(KEY_OWN);
-            if (own.remove(topic.key)) {
-                mJustRemovedOwn.add(topic.key);
-                store(KEY_OWN, own);
-            }
-            if (mAccountTopics.topics(mAccount).contains(topic.key)) {
-                mAccountTopics.remove(mAccount, topic.key);
-            }
         }
         rebuild();
         if (mSelectedId == topic.id) {
@@ -260,17 +231,11 @@ final class HomeTopics {
     }
 
     void restore(Topic topic) {
-        if (topic.id < SEARCH_ID_BASE) {
-            List<String> removed = stored(KEY_REMOVED);
-            removed.remove(topic.key);
+        List<String> removed = stored(KEY_REMOVED);
+        if (removed.remove(topic.key)) {
             store(KEY_REMOVED, removed);
         } else {
-            if (mAccountTopics.removed(mAccount).contains(topic.key)) {
-                mAccountTopics.restore(mAccount, topic.key);
-            }
-            if (mJustRemovedOwn.contains(topic.key)) {
-                addOwn(topic.key);
-            }
+            addOwn(topic.key);
         }
         rebuild();
     }
@@ -282,8 +247,8 @@ final class HomeTopics {
 
     /** The same topic keeps its id, and with it its cached feed, wherever it stands in the row. */
     @VisibleForTesting
-    static int searchId(String topic) {
-        return SEARCH_ID_BASE + (topic.hashCode() & 0x3FFFFFFF);
+    static int ownId(String topic) {
+        return OWN_ID_BASE + (topic.hashCode() & 0x3FFFFFFF);
     }
 
     private SharedPreferences prefs() {
@@ -291,7 +256,7 @@ final class HomeTopics {
     }
 
     private List<String> stored(String name) {
-        String stored = prefs().getString(name, "");
+        String stored = prefs().getString(name, KEY_REMOVED.equals(name) ? REMOVED_AT_FIRST : "");
         return TextUtils.isEmpty(stored) ? new ArrayList<>() : new ArrayList<>(Arrays.asList(stored.split("\n")));
     }
 
@@ -321,7 +286,7 @@ final class HomeTopics {
         // The dialog with a text field; the plain one paints its positive button as a warning.
         AlertDialog dialog = new MaterialAlertDialogBuilder(mActivity, R.style.MobileCastCodeDialog)
                 .setTitle(R.string.mobile_topic_add)
-                .setMessage(R.string.mobile_topic_add_message)
+                .setMessage(R.string.immersion_topic_add) // IMMERSION: mobile_topic_add_message, and the language
                 .setView(frame)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(android.R.string.ok, (d, which) -> add(input.getText().toString(), onAdded))
@@ -350,7 +315,7 @@ final class HomeTopics {
         addOwn(text);
         rebuild();
         onAdded.run();
-        mHost.onTopicChosen(searchId(text));
+        mHost.onTopicChosen(ownId(text));
     }
 
     private void addOwn(String text) {

@@ -70,6 +70,7 @@
     <string name="immersion_selected">%1$d lines together: tap a word to look it up in them</string>
     <string name="immersion_untranslated">YouTube didn’t give a translation</string>
     <string name="immersion_no_other_app">Yomitori doesn’t know %1$s yet. To look up words in it, install a dictionary app that shows up when you select text.</string>
+    <string name="immersion_topic_add">Home gets a chip with the videos YouTube finds for it. Write it in the language you’re learning to find videos in that language.</string>
     <string name="immersion_set_up_again">Set up again</string>
     <string name="first_step">%1$d of %2$d</string>
     <string name="first_languages">Your languages</string>
