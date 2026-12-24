@@ -95,7 +95,7 @@ internal object GetReady {
     private const val UNRANKED = 50_000
     private const val GOOD_LENGTH = 16
     private const val OTHER_WORD = 12
-    private const val IN_HIRAGANA = 1.5
+    private const val IN_HIRAGANA = 3.0
     private const val SHOWN = 1000
     private val LEVELS = mapOf(4 to 0.8, 3 to 1.0, 2 to 0.6, 1 to 0.0)
 }
