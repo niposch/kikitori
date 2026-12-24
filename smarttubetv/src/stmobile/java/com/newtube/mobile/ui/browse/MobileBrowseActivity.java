@@ -287,6 +287,8 @@ public class MobileBrowseActivity extends MobileActivity
         // NEWTUBE(update-flow): a known update puts a dot on the You tab and a row at the top of
         // its list; the first launch after an update says so (once the feed has had its moment).
         AppUpdates.instance(this).addListener(mUpdatesListener);
+        mUpdateHint = new UpdateHint(this); // IMMERSION
+        mUpdateHint.show(mYouShowing); // IMMERSION
         refreshUpdateBadge();
         mBottomNav.postDelayed(mAnnounceUpdateInstalled, UPDATED_NOTICE_DELAY_MS);
 
@@ -1036,6 +1038,7 @@ public class MobileBrowseActivity extends MobileActivity
         mContentSwipe.setImportantForAccessibility(a11y);
         mFeedSkeleton.setImportantForAccessibility(a11y);
         mErrorContainer.setImportantForAccessibility(a11y);
+        if (mUpdateHint != null) mUpdateHint.show(mYouShowing); // IMMERSION
 
         boolean subScreen = mSectionFromYou && !mYouShowing
                 && mBottomNav.getMenu().findItem(toMenuItemId(mCurrentSectionId)) == null;
@@ -1149,9 +1152,11 @@ public class MobileBrowseActivity extends MobileActivity
     private final Runnable mAnnounceUpdateInstalled = this::announceUpdateInstalled;
     /** The You list's update row while it is built, so progress updates it in place. */
     @Nullable private View mYouUpdateRow;
+    private UpdateHint mUpdateHint; // IMMERSION
 
     private void onUpdatesChanged() {
         refreshUpdateBadge();
+        mUpdateHint.show(mYouShowing); // IMMERSION
 
         if (!mYouShowing) {
             return;

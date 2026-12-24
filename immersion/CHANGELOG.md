@@ -2,6 +2,10 @@
 
 Kikitori's own versions. What it takes over from NewTube is in [NewTube's changelog](../CHANGELOG.md).
 
+## 1.2.1
+
+- When there's an update, a line at the top of the home screen says so. Tap it to get the update, or close it until the next one
+
 ## 1.2.0
 
 - The first start asks which language you're learning and which you speak, and checks that Yomitori is ready to look words up. *Settings → Immersion → Set up again* brings it back

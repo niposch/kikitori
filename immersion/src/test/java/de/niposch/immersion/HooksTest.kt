@@ -54,6 +54,13 @@ class HooksTest {
 
     @Test fun theSettingsHaveTheirRow() = assertEquals(1, hooks("$app/ui/settings/SettingsPages.java", "Immersion.showSettings("))
 
+    /** Made, shown at the start, and brought up to date by the updater and by the You panel */
+    @Test fun theHomeScreenSaysThereIsAnUpdate() {
+        assertEquals(1, hooks("$app/ui/browse/MobileBrowseActivity.java", "new UpdateHint(this)"))
+        assertEquals(3, hooks("$app/ui/browse/MobileBrowseActivity.java", "mUpdateHint.show("))
+        assertEquals(3, hooks("smarttubetv/src/stmobile/res/layout/activity_mobile_browse.xml", "layout_constraintTop_toBottomOf=\"@id/kikitori_update_hint\""))
+    }
+
     @Test fun theUpdaterReadsKikitorisReleases() {
         assertEquals(1, hooks("$app/update/AppUpdates.java", "Immersion.releasePage("))
         // Opened by its name: the module can't see the app's classes

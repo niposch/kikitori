@@ -45,6 +45,7 @@ Everything is in `immersion/`, but for these hooks, each marked `IMMERSION`:
 | `ui/playback/PlayerTimeBar.java` | Two colours |
 | `ui/browse/MobileBrowseActivity.java`, `BrowseTopBar.java`, `res/layout/activity_mobile_browse.xml` | The home screen's band with the bird, `Immersion.colourStatusBar(…)`, and the lower bar at the bottom without words |
 | `ui/browse/MobileBrowseActivity.java` | `Immersion.firstStart(…)` once the home screen is in front, `Immersion.firstStartDue(…)` before it asks for notifications, which the first start does then |
+| `ui/browse/MobileBrowseActivity.java`, `res/layout/activity_mobile_browse.xml` | The line under the top bar that there's an update (`ui/browse/UpdateHint.java`, a file of Kikitori's own), over which the feed starts lower |
 | `res/layout/sheet_mobile_update.xml` | One colour |
 | `ui/settings/SettingsPages.java` | The row in the settings |
 | `update/AppUpdates.java` | Where the update sheet's release notes are |
