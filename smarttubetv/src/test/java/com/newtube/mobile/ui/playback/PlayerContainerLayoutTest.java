@@ -65,6 +65,12 @@ public class PlayerContainerLayoutTest {
             }
 
             @Override
+            public int onPagePullStart(float dx, float dy) {
+                mSwipes.add("pull");
+                return CLAIMED;
+            }
+
+            @Override
             public void onSwipeMove(int swipe, float dx, float dy) {
                 mSwipes.add("move " + swipe + " " + Math.round(dx) + "," + Math.round(dy));
             }
@@ -175,6 +181,73 @@ public class PlayerContainerLayoutTest {
         dispatch(MotionEvent.ACTION_DOWN, 500, 150);
         dispatch(MotionEvent.ACTION_MOVE, 500, 50);
         assertEquals(Arrays.asList("start 1 at 500,150"), mSwipes);
+    }
+
+    /** A 1000 x 800 page under a 1000 x 200 video box, scrolled down by {@code scrolled} px. */
+    private View addPageUnderVideo(int[] scrolled) {
+        Context context = RuntimeEnvironment.getApplication();
+        View box = new View(context);
+        mContainer.addView(box, new PlayerContainerLayout.LayoutParams(1000, 200));
+        View page = new View(context) {
+            @Override
+            public boolean canScrollVertically(int direction) {
+                return direction > 0 || scrolled[0] > 0;
+            }
+        };
+        PlayerContainerLayout.LayoutParams params = new PlayerContainerLayout.LayoutParams(1000, 800);
+        params.topMargin = 200;
+        mContainer.addView(page, params);
+        layoutContainer();
+        mContainer.setDragStartBoundView(box);
+        mContainer.setPullDownPage(page);
+        return page;
+    }
+
+    private void layoutContainer() {
+        mContainer.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY));
+        mContainer.layout(0, 0, 1000, 1000);
+    }
+
+    @Test
+    public void thePageAtItsTopPulledDownIsASwipeOneSlopIn() {
+        addPageUnderVideo(new int[] {0});
+        dispatch(MotionEvent.ACTION_DOWN, 500, 400);
+        dispatch(MotionEvent.ACTION_MOVE, 500, 400 + mSlop / 2 + 2); // before a scroll view would take it
+        assertEquals(Arrays.asList("pull"), mSwipes);
+        dispatch(MotionEvent.ACTION_MOVE, 500, 500);
+        dispatch(MotionEvent.ACTION_UP, 500, 520);
+        assertEquals(Arrays.asList("pull", "move 7 0,100", "release 7 0,120"), mSwipes);
+    }
+
+    @Test
+    public void thePageKeepsItsOwnScrolls() {
+        int[] scrolled = {0};
+        addPageUnderVideo(scrolled);
+        dispatch(MotionEvent.ACTION_DOWN, 500, 600);
+        dispatch(MotionEvent.ACTION_MOVE, 500, 500); // up: scrolling into the page
+        dispatch(MotionEvent.ACTION_MOVE, 500, 700); // and back down within the same touch
+        dispatch(MotionEvent.ACTION_UP, 500, 700);
+        dispatch(MotionEvent.ACTION_DOWN, 500, 600);
+        dispatch(MotionEvent.ACTION_MOVE, 600, 600); // sideways: the row of buttons
+        dispatch(MotionEvent.ACTION_UP, 600, 600);
+        scrolled[0] = 300;
+        dispatch(MotionEvent.ACTION_DOWN, 500, 400);
+        dispatch(MotionEvent.ACTION_MOVE, 500, 600); // not at its top: scrolls back up
+        dispatch(MotionEvent.ACTION_UP, 500, 600);
+        assertTrue(mSwipes.isEmpty());
+    }
+
+    @Test
+    public void aPanelOverThePageIsNotPulled() {
+        addPageUnderVideo(new int[] {0});
+        PlayerContainerLayout.LayoutParams params = new PlayerContainerLayout.LayoutParams(1000, 800);
+        params.topMargin = 200;
+        mContainer.addView(new View(RuntimeEnvironment.getApplication()), params);
+        layoutContainer();
+        dispatch(MotionEvent.ACTION_DOWN, 500, 400);
+        dispatch(MotionEvent.ACTION_MOVE, 500, 600);
+        assertTrue(mSwipes.isEmpty());
     }
 
     private void dispatch(int action, float x, float y) {

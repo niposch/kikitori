@@ -6,6 +6,7 @@ import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import androidx.annotation.Nullable;
@@ -52,6 +53,15 @@ public class PlayerContainerLayout extends FrameLayout {
          */
         int onSwipeStart(int direction, float downRawX, float downRawY, float dx, float dy);
 
+        /**
+         * NEWTUBE(gestures): the page under the video ({@link #setPullDownPage}), resting at its
+         * top, is being pulled further down. As {@link #onSwipeStart}: the swipe it becomes, or
+         * {@link #SWIPE_NONE} to leave the touch to the page.
+         */
+        default int onPagePullStart(float dx, float dy) {
+            return SWIPE_NONE;
+        }
+
         /** Every move of a claimed swipe; {@code dx}/{@code dy} are raw px from where the finger landed. */
         void onSwipeMove(int swipe, float dx, float dy);
 
@@ -76,6 +86,10 @@ public class PlayerContainerLayout extends FrameLayout {
     private boolean mUndecided;
     @Nullable
     private View mDragStartBoundView;
+    @Nullable
+    private View mPullDownPage;
+    /** The touch began on {@link #mPullDownPage}: it can only become a pull down. */
+    private boolean mOnPullDownPage;
     private final int[] mTmpLocation = new int[2];
     private final int[] mRootLocation = new int[2];
     @Nullable
@@ -111,6 +125,55 @@ public class PlayerContainerLayout extends FrameLayout {
      */
     public void setDragStartBoundView(@Nullable View view) {
         mDragStartBoundView = view;
+    }
+
+    /**
+     * NEWTUBE(gestures): the scrolling page under the video. While it rests at its top, pulling it
+     * down further is offered to the listener ({@link SwipeListener#onPagePullStart}); every other
+     * drag on it is the page's own.
+     */
+    public void setPullDownPage(@Nullable View page) {
+        mPullDownPage = page;
+    }
+
+    /**
+     * Whether the touch landed on the pull-down page itself - not on something laid over it (the
+     * comments panel) - while that page is at its top. Asked at touch-down, so a scroll that
+     * arrives at the top never turns into a pull half-way.
+     */
+    private boolean isOnRestingPullDownPage(MotionEvent ev) {
+        View page = mPullDownPage;
+        if (page == null || page.getVisibility() != VISIBLE || !(page.getParent() instanceof ViewGroup)
+                || !contains(page, ev) || canScrollUpUnder(page, ev)) {
+            return false;
+        }
+        ViewGroup parent = (ViewGroup) page.getParent();
+        for (int i = parent.indexOfChild(page) + 1; i < parent.getChildCount(); i++) {
+            View above = parent.getChildAt(i);
+            if (above.getVisibility() == VISIBLE && contains(above, ev)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The view under the finger, or anything around it up to {@code view}, still has a way up to scroll. */
+    private boolean canScrollUpUnder(View view, MotionEvent ev) {
+        if (view.getVisibility() != VISIBLE || !contains(view, ev)) {
+            return false;
+        }
+        if (view.canScrollVertically(-1)) {
+            return true; // the page itself, or a list inside it (the open queue)
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (canScrollUpUnder(group.getChildAt(i), ev)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -194,11 +257,15 @@ public class PlayerContainerLayout extends FrameLayout {
                 || mDragStartBoundView.getWidth() == 0 || mDragStartBoundView.getHeight() == 0) {
             return false;
         }
-        mDragStartBoundView.getLocationOnScreen(mTmpLocation);
+        return contains(mDragStartBoundView, ev);
+    }
+
+    private boolean contains(View view, MotionEvent ev) {
+        view.getLocationOnScreen(mTmpLocation);
         float x = ev.getRawX();
         float y = ev.getRawY();
-        return x >= mTmpLocation[0] && x <= mTmpLocation[0] + mDragStartBoundView.getWidth()
-                && y >= mTmpLocation[1] && y <= mTmpLocation[1] + mDragStartBoundView.getHeight();
+        return x >= mTmpLocation[0] && x <= mTmpLocation[0] + view.getWidth()
+                && y >= mTmpLocation[1] && y <= mTmpLocation[1] + view.getHeight();
     }
 
     /**
@@ -229,7 +296,9 @@ public class PlayerContainerLayout extends FrameLayout {
                 mDownRawY = ev.getRawY();
                 mActivePointerId = ev.getPointerId(0);
                 mSwipe = SWIPE_NONE;
-                mUndecided = isInDragRegion(ev) && !isInTopSystemGestureBand(ev)
+                boolean inDragRegion = isInDragRegion(ev);
+                mOnPullDownPage = !inDragRegion && isOnRestingPullDownPage(ev);
+                mUndecided = (inDragRegion || mOnPullDownPage) && !isInTopSystemGestureBand(ev)
                         && !isInBottomSystemGestureBand(ev);
                 break;
             case MotionEvent.ACTION_POINTER_DOWN:
@@ -245,10 +314,16 @@ public class PlayerContainerLayout extends FrameLayout {
                     }
                     float dx = rawX(ev, index) - mDownRawX;
                     float dy = rawY(ev, index) - mDownRawY;
-                    int direction = directionOf(dx, dy, mTouchSlop * 2);
+                    // The page scrolls from one slop on and then keeps the touch for good, so a
+                    // pull on it is decided right there, before the page sees the move.
+                    int direction = directionOf(dx, dy, mOnPullDownPage ? mTouchSlop : mTouchSlop * 2);
                     if (direction != 0) {
                         mUndecided = false;
-                        mSwipe = mListener.onSwipeStart(direction, mDownRawX, mDownRawY, dx, dy);
+                        if (!mOnPullDownPage) {
+                            mSwipe = mListener.onSwipeStart(direction, mDownRawX, mDownRawY, dx, dy);
+                        } else if (direction == DOWN) {
+                            mSwipe = mListener.onPagePullStart(dx, dy);
+                        }
                         if (mSwipe != SWIPE_NONE) {
                             startVelocityTracking(ev);
                             return true;

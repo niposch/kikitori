@@ -13,6 +13,7 @@ this repo's licence, and no code was taken from any of them).
 |---|---|---|---|
 | Portrait video | down | minimize to the mini player (unchanged) | `onDismissDrag*` |
 | Portrait video | up | fullscreen | `beginFullscreenSwipe(SWIPE_ENTER_FULLSCREEN)` |
+| Page under the video, at its top | down | fullscreen | `beginFullscreenSwipe(SWIPE_PULL_TO_FULLSCREEN)` |
 | Fullscreen, left 3/8 | up / down | brightness | `SwipeLevels` |
 | Fullscreen, right 3/8 | up / down | volume | `SwipeLevels` |
 | Fullscreen, centre 1/4 | down | leave fullscreen | `beginFullscreenSwipe(SWIPE_EXIT_FULLSCREEN)` |
@@ -21,6 +22,11 @@ this repo's licence, and no code was taken from any of them).
 - `PlayerContainerLayout` decides: a drag becomes a swipe past 2x touch slop and 1.5x along one
   axis, and only if the activity claims it (`onSwipeStart`). A declined drag stays with the views
   under the finger for the whole touch, so a drag never turns into another swipe half-way.
+- The page under the video scrolls, so a drag there is only ever the pull into fullscreen, and
+  only when the page (and any list under the finger) was already at its top at touch-down, with
+  nothing lying over it (the comments panel). It is decided at one touch slop, just before the
+  page would take the touch for its own scroll. A flick does not commit it, unlike the other two
+  fullscreen swipes: the flick after the one that reached the top would.
 - Nothing starts during press-and-hold 2x, a seek bar drag, a minimize/open morph, the Back
   preview or PiP, nor from the status-bar band at the top or the home-gesture band at the bottom
   (sticky immersive delivers those edge swipes to the app too). Seeks don't start in the side

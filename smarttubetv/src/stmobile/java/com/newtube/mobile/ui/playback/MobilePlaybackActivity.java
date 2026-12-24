@@ -767,6 +767,8 @@ public class MobilePlaybackActivity extends MobileActivity
         mContainer.setSwipeListener(this);
         // Only let a swipe begin over the video box, so the watch content scrolls freely.
         mContainer.setDragStartBoundView(mVideoArea);
+        // NEWTUBE(gestures): and, with the page at its top, by pulling the page itself down.
+        mContainer.setPullDownPage(mWatchScroll);
         mSwipeLevels = new SwipeLevels(this, getWindow(), mContainer, new SwipeLevels.Pill() {
             /**
              * Shown or fading in. Every move of the finger updates the level, and a fade restarted
@@ -5310,7 +5312,8 @@ public class MobilePlaybackActivity extends MobileActivity
 
     // ---------------------------------------------------------------------------------
     // NEWTUBE(gestures): the player's swipes (PlayerContainerLayout.SwipeListener, issue #12).
-    // Portrait: down minimizes, up goes fullscreen. Fullscreen: down comes back out, and up/down on
+    // Portrait: down minimizes, up goes fullscreen, and so does pulling the page under the video
+    // down from its top. Fullscreen: down comes back out, and up/down on
     // the left or right 3/8 sets the brightness or the volume. Sideways anywhere seeks, like a
     // drag on the seek bar. Nothing starts while the finger holds 2x, a seek bar drag or a morph
     // is under way, or the player is in PiP.
@@ -5322,6 +5325,8 @@ public class MobilePlaybackActivity extends MobileActivity
     private static final int SWIPE_BRIGHTNESS = 4;
     private static final int SWIPE_VOLUME = 5;
     private static final int SWIPE_SEEK = 6;
+    /** The page under the video, at its top, pulled down: fullscreen, like YouTube's. */
+    private static final int SWIPE_PULL_TO_FULLSCREEN = 7;
     /**
      * Fullscreen: this share of the screen on the left (brightness) and the right (volume) - the
      * zones of ReVanced's swipe controls, which most people who swipe on YouTube learned them from.
@@ -5345,16 +5350,26 @@ public class MobilePlaybackActivity extends MobileActivity
     private float mSwipeStartDy;
     @Nullable
     private MagneticDrag mFullscreenMagnet;
-    /** SWIPE_ENTER_FULLSCREEN / SWIPE_EXIT_FULLSCREEN while one is under the finger or settling. */
+    /** The fullscreen swipe (SWIPE_ENTER_, _EXIT_, _PULL_TO_FULLSCREEN) under the finger or settling. */
     private int mFullscreenSwipe;
     @Nullable
     private ValueAnimator mFullscreenSettle;
 
+    private boolean canStartSwipe() {
+        return !mClosing && !mIsInPip && !mPipEnterPending && !mScrubbing && !mBackPreview
+                && mFullscreenSwipe == 0 && mVideoArea != null
+                && (mExoPlayerController == null || !mExoPlayerController.isHoldSpeedOn());
+    }
+
+    @Override
+    public int onPagePullStart(float dx, float dy) {
+        return canStartSwipe() && !isLandscape()
+                ? beginFullscreenSwipe(SWIPE_PULL_TO_FULLSCREEN) : PlayerContainerLayout.SWIPE_NONE;
+    }
+
     @Override
     public int onSwipeStart(int direction, float downRawX, float downRawY, float dx, float dy) {
-        if (mClosing || mIsInPip || mPipEnterPending || mScrubbing || mBackPreview
-                || mFullscreenSwipe != 0 || mVideoArea == null
-                || (mExoPlayerController != null && mExoPlayerController.isHoldSpeedOn())) {
+        if (!canStartSwipe()) {
             return PlayerContainerLayout.SWIPE_NONE;
         }
         mSwipeDownRawX = downRawX;
@@ -5388,6 +5403,7 @@ public class MobilePlaybackActivity extends MobileActivity
                 break;
             case SWIPE_ENTER_FULLSCREEN:
             case SWIPE_EXIT_FULLSCREEN:
+            case SWIPE_PULL_TO_FULLSCREEN:
                 if (mFullscreenSwipe == swipe) { // else a configuration change ended it under the finger
                     fullscreenMagnet().move(Math.max(0f, swipe == SWIPE_ENTER_FULLSCREEN ? -dy : dy));
                 }
@@ -5412,6 +5428,7 @@ public class MobilePlaybackActivity extends MobileActivity
                 break;
             case SWIPE_ENTER_FULLSCREEN:
             case SWIPE_EXIT_FULLSCREEN:
+            case SWIPE_PULL_TO_FULLSCREEN:
                 if (mFullscreenSwipe == swipe) {
                     boolean up = swipe == SWIPE_ENTER_FULLSCREEN;
                     fullscreenMagnet().move(Math.max(0f, up ? -dy : dy));
@@ -5440,6 +5457,7 @@ public class MobilePlaybackActivity extends MobileActivity
                 break;
             case SWIPE_ENTER_FULLSCREEN:
             case SWIPE_EXIT_FULLSCREEN:
+            case SWIPE_PULL_TO_FULLSCREEN:
                 if (mFullscreenSwipe == swipe) {
                     fullscreenMagnet().finish();
                     settleFullscreenPull();
@@ -5546,6 +5564,19 @@ public class MobilePlaybackActivity extends MobileActivity
             }
             return;
         }
+        if (mFullscreenSwipe == SWIPE_PULL_TO_FULLSCREEN) {
+            // The video grows down after the finger and the page makes room for it.
+            View page = findViewById(R.id.mobile_watch_area);
+            if (page != null) {
+                page.setTranslationY(pulled);
+            }
+            float grown = 1f + pulled / Math.max(1, mVideoArea.getHeight());
+            mVideoArea.setPivotX(mVideoArea.getWidth() / 2f);
+            mVideoArea.setPivotY(0f);
+            mVideoArea.setScaleX(grown);
+            mVideoArea.setScaleY(grown);
+            return;
+        }
         float shrink = Math.min(1f, pulled / (FULLSCREEN_PULL_SCALE_DP * getResources().getDisplayMetrics().density));
         float scale = 1f - (1f - FULLSCREEN_PULL_SCALE) * shrink;
         mVideoArea.setPivotX(mVideoArea.getWidth() / 2f);
@@ -5564,7 +5595,10 @@ public class MobilePlaybackActivity extends MobileActivity
         if (detached) {
             go = velocity >= -1200f; // past the click it goes, unless flicked back
         } else {
-            go = velocity > FULLSCREEN_FLICK_DP * getResources().getDisplayMetrics().density;
+            // Not on the page: flicking down there is how one gets back to its top, and the flick
+            // after the last one must not throw the video into fullscreen.
+            go = mFullscreenSwipe != SWIPE_PULL_TO_FULLSCREEN
+                    && velocity > FULLSCREEN_FLICK_DP * getResources().getDisplayMetrics().density;
             if (go) {
                 Haptics.threshold(mContainer, true);
             }
@@ -5576,7 +5610,8 @@ public class MobilePlaybackActivity extends MobileActivity
         // The pull stays as it is through the rotation (its snapshot is the first frame), and the
         // new orientation's layout puts the video back at rest (onFullscreenSwipeConfigured).
         if (BuildConfig.DEBUG) {
-            NetPath.log("gesture fullscreen " + (mFullscreenSwipe == SWIPE_ENTER_FULLSCREEN ? "enter" : "exit")
+            NetPath.log("gesture fullscreen " + (mFullscreenSwipe == SWIPE_EXIT_FULLSCREEN ? "exit"
+                    : mFullscreenSwipe == SWIPE_ENTER_FULLSCREEN ? "enter" : "pull")
                     + " detached=" + detached);
         }
         boolean landscapeNow = isLandscape();
