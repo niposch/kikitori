@@ -56,7 +56,6 @@ final class HomeTopics {
     private static final int PODCASTS_ID = 210;
     private static final int OWN_ID_BASE = 1_000;
 
-    private static final String BROWSE_MOVIES = "FEtopics_movies";
     private static final String BROWSE_PODCASTS = "FEtopics_podcasts";
 
     private final Activity mActivity;
@@ -120,7 +119,8 @@ final class HomeTopics {
             }
         }
         ContentService content = YouTubeServiceManager.instance().getContentService();
-        addTopicPage(content, MediaGroup.TYPE_MOVIES, R.string.mobile_topic_movies, BROWSE_MOVIES);
+        // No Movies: YouTube's page for them (FEtopics_movies) is its film shop, with next to nothing
+        // that plays here.
         addTopicPage(content, PODCASTS_ID, R.string.mobile_topic_podcasts, BROWSE_PODCASTS);
         for (String topic : ownTopics()) {
             int id = ownId(topic);
