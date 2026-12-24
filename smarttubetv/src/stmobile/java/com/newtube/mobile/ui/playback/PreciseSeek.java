@@ -115,10 +115,12 @@ final class PreciseSeek {
         mOverlay.addView(mPlay, new FrameLayout.LayoutParams(playSize, playSize, Gravity.CENTER_HORIZONTAL));
 
         mCancel = button(videoArea, R.drawable.ic_sheet_close, R.string.mobile_player_precise_cancel);
-        mCancel.setBackgroundResource(R.drawable.mobile_player_center_button_bg);
+        android.util.TypedValue ripple = new android.util.TypedValue();
+        activity.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true);
+        mCancel.setBackgroundResource(ripple.resourceId);
         mCancel.setColorFilter(android.graphics.Color.WHITE);
         mCancel.setOnClickListener(v -> cancel());
-        mOverlay.addView(mCancel, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP | Gravity.START));
+        mOverlay.addView(mCancel, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP | Gravity.END));
 
         videoArea.addView(mOverlay, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
