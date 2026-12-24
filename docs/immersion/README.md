@@ -8,7 +8,7 @@ NewTube for learning a language from videos, and the sister app of Yomitori, the
 
 **Lines.** The learning language's captions, by people if there are any, else YouTube's automatic ones (the panel says which).
 - Tap a character to look its word up, hold a line to join it with others for one lookup, tap beside the text in the transcript to play from there.
-- Under the video are two tabs, its lines and NewTube's page about it. Every video starts with the lines.
+- Under the video are tabs with its lines and NewTube's page about it. Every video starts with the lines.
 - A video without lines in the language plays as in NewTube. A small line with the player's buttons says there are none, and opens the settings.
 - If the lines don't load, that's said over the video too, and a tap tries again.
 - In full screen, the button with the lines on it opens the transcript beside the video, which makes room. An upright screen has none, so there it's only the line over the video. It's off to start with, and stays as you left it.
@@ -18,7 +18,7 @@ NewTube for learning a language from videos, and the sister app of Yomitori, the
 
 **Studying.** At the transcript's foot are the player's buttons, and on either side of them one that switches through what comes after a line (play on, pause, repeat it) and one for the translation (blurred until tapped, shown, off). ⋯, or the bird held, has both too, and the rest: the languages, whether the time between lines is played, fast (2×) or skipped, the text size and the timing of this video's lines.
 
-**Before a video** (an experiment). A third tab, *Get ready*, is there when Yomitori can say what words and grammar are in the lines. Opening it pauses the video and shows up to six words that may be new and two constructions, each with a line to hear.
+**Before a video.** A third tab, *Get ready*, is there for Japanese when Yomitori can say what words and grammar are in the lines (from 6.8.0 on). Opening it pauses the video and shows words and constructions that may be new, the most helpful first, each with a line to hear.
 - Which words: not those with studied cards in Anki, nor, without a card, the most common ones (1,500, or 500 if there's Anki to go by). Of the rest, those said most in this video, then the more common ones. The numbers are in `GetReady`.
 - ✓ says it's known: it goes, also before other videos, and the next one takes its place.
 - *Watch*, or another tab, goes back to where the video was; to its start, if it had only just begun.
@@ -30,7 +30,7 @@ NewTube for learning a language from videos, and the sister app of Yomitori, the
 
 **Cards.** With Yomitori, a lookup takes along the frame, the line's sound and a link to the moment. If the sound hasn't played yet, the app plays that line muted behind a still picture while the dictionary is in front, then goes back. Any other dictionary app gets the word (Android's *process text*).
 
-**The first start.** Once, before the home screen: the language learned and the one spoken, then whether Yomitori is there, fits and has dictionaries, with the button for what's missing and a sentence to try it on. In the settings, *Set up again* brings it back. A language Yomitori doesn't know (it says which it does) goes to any other dictionary app, there and in videos.
+**The first start.** Once, before the home screen: the language learned and the one spoken, then whether Yomitori is there, fits and has dictionaries, with the button for what's missing and a sentence to try it on. In the settings, *Set up again* brings it back. If a newer Yomitori knows a language and the one installed doesn't, it asks for the update. A language no Yomitori knows goes to any other dictionary app, there and in videos.
 
 **Ordinary watching.** The bird among the player's buttons, before CC, turns the mode off and on (filled: on), and it stays so for the next videos; held, it opens the settings, which have the switch too. Off, the player is NewTube's but for the bird. In picture-in-picture nothing of it shows.
 
