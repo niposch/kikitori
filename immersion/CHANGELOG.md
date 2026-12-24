@@ -7,6 +7,7 @@ Kikitori's own versions. What it takes over from NewTube is in [NewTube's change
 - **Get ready**, a tab under videos in Japanese: words and grammar from the video you may not know yet, the most helpful first, each with its line to hear. Look at as many as you like and tap *Watch*. It needs Yomitori 6.8.0
 - Learn several languages at once: each video has its lines in the one it's in
 - The player's gestures are more like YouTube's
+- When there's an update, a line at the top of the home screen says so. Tap it to get the update, or close it until the next one
 
 ## 1.2.0
 
