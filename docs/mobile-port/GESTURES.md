@@ -14,9 +14,9 @@ this repo's licence, and no code was taken from any of them).
 | Portrait video | down | minimize to the mini player (unchanged) | `onDismissDrag*` |
 | Portrait video | up | fullscreen | `beginFullscreenSwipe(SWIPE_ENTER_FULLSCREEN)` |
 | Page under the video, at its top | down | fullscreen | `beginFullscreenSwipe(SWIPE_PULL_TO_FULLSCREEN)` |
-| Fullscreen, left 3/8 | up / down | brightness | `SwipeLevels` |
-| Fullscreen, right 3/8 | up / down | volume | `SwipeLevels` |
-| Fullscreen, centre 1/4 | down | leave fullscreen | `beginFullscreenSwipe(SWIPE_EXIT_FULLSCREEN)` |
+| Fullscreen, left 3/8 (switched on) | up / down | brightness | `SwipeLevels` |
+| Fullscreen, right 3/8 (switched on) | up / down | volume | `SwipeLevels` |
+| Fullscreen, anywhere else | down | leave fullscreen | `beginFullscreenSwipe(SWIPE_EXIT_FULLSCREEN)` |
 | Anywhere on the video | sideways | seek | `PlayerTimeBar.startSwipeScrub` |
 
 - `PlayerContainerLayout` decides: a drag becomes a swipe past 2x touch slop and 1.5x along one
@@ -32,8 +32,10 @@ this repo's licence, and no code was taken from any of them).
   (sticky immersive delivers those edge swipes to the app too). Seeks don't start in the side
   bands where gesture navigation's Back begins. The seek bar's own touch band keeps its touches
   (it disallows interception), as YouTube's does.
-- Switches: `PlayerGesturePrefs` (brightness and volume together, seek alone), both on by
-  default. The fullscreen and minimize swipes are YouTube's own and always on.
+- Switches: `PlayerGesturePrefs` (brightness and volume together, seek alone). Seek is
+  on by default; brightness and volume are off, because with them on YouTube's swipe down out of
+  fullscreen only works from the middle quarter of the screen.
+  The fullscreen and minimize swipes are YouTube's own and always on.
 
 ## Fullscreen in and out
 
