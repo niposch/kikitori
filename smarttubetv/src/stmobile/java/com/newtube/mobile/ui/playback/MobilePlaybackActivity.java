@@ -253,6 +253,10 @@ public class MobilePlaybackActivity extends MobileActivity
     private View mWatchRoot;
     private NestedScrollView mWatchScroll;
     private View mWatchContent;
+    /** NEWTUBE(tablet-page): the column beside the video and what it holds (applySideColumn). */
+    private NestedScrollView mWatchSide;
+    private LinearLayout mWatchSideContent;
+    private boolean mSideColumn;
     private TextView mWatchTitle;
     private TextView mWatchMeta;
     private View mWatchMetaRow;
@@ -719,6 +723,8 @@ public class MobilePlaybackActivity extends MobileActivity
         mWatchRoot.addOnLayoutChangeListener(mWatchRootLayoutListener);
         mWatchScroll = findViewById(R.id.mobile_watch_scroll);
         mWatchContent = findViewById(R.id.mobile_watch_content);
+        mWatchSide = findViewById(R.id.mobile_watch_side);
+        mWatchSideContent = findViewById(R.id.mobile_watch_side_content);
         mWatchTitle = findViewById(R.id.mobile_watch_title);
         mWatchMeta = findViewById(R.id.mobile_watch_meta);
         mWatchMetaRow = findViewById(R.id.mobile_watch_meta_row);
@@ -1081,8 +1087,11 @@ public class MobilePlaybackActivity extends MobileActivity
         }
 
         // Related-list paging: when the content is scrolled near the bottom, page the last row.
-        mWatchScroll.setOnScrollChangeListener((NestedScrollView.OnScrollChangeListener)
+        NestedScrollView.OnScrollChangeListener pageSuggestions =
                 (v, scrollX, scrollY, oldX, oldY) -> {
+                    if ((v == mWatchSide) != mSideColumn) {
+                        return; // the list is in the other column
+                    }
                     View child = v.getChildAt(0);
                     if (child == null) {
                         return;
@@ -1091,7 +1100,9 @@ public class MobilePlaybackActivity extends MobileActivity
                     if (distanceToBottom <= SUGGESTIONS_PAGE_THRESHOLD_PX) {
                         maybePageSuggestions();
                     }
-                });
+                };
+        mWatchScroll.setOnScrollChangeListener(pageSuggestions);
+        mWatchSide.setOnScrollChangeListener(pageSuggestions);
 
         // Reflect the initial (empty) button states.
         updateButtonVisual(R.id.action_thumbs_up, BUTTON_OFF);
@@ -1100,7 +1111,8 @@ public class MobilePlaybackActivity extends MobileActivity
     }
 
     /**
-     * Portrait: 16:9 video box pinned at the top, scrollable watch content filling the rest.
+     * Inline: 16:9 video box pinned at the top, scrollable watch content filling the rest (and on a
+     * large screen on its side, Up next in a column beside both: applySideColumn).
      * Landscape: hide the content and let the video fill the whole screen (PLAYER POLISH immersive).
      */
     private void applyWatchLayoutForOrientation(int orientation) {
@@ -1113,6 +1125,8 @@ public class MobilePlaybackActivity extends MobileActivity
         // Pinch-zoom is a fullscreen gesture (the portrait 16:9 box keeps its two-finger touches
         // for nothing - matching YouTube, which only zooms in fullscreen).
         mVideoArea.setPinchEnabled(orientation == Configuration.ORIENTATION_LANDSCAPE);
+        int sideWidth = orientation == Configuration.ORIENTATION_LANDSCAPE ? 0 : sideColumnWidth();
+        applySideColumn(sideWidth);
 
         if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
             lp.height = LinearLayout.LayoutParams.MATCH_PARENT;
@@ -1136,7 +1150,7 @@ public class MobilePlaybackActivity extends MobileActivity
             // for split-screen, inset and resize changes once the new window has been laid out.
             Configuration config = getResources().getConfiguration();
             int width = Math.round(config.screenWidthDp
-                    * getResources().getDisplayMetrics().density);
+                    * getResources().getDisplayMetrics().density) - sideWidth;
             if (width > 0) {
                 lp.height = inlineBoxHeight(width);
                 lp.weight = 0;
@@ -1153,6 +1167,81 @@ public class MobilePlaybackActivity extends MobileActivity
             // player look crowded, especially for two-line titles.
             if (mTitleView != null) {
                 mTitleView.setVisibility(View.GONE);
+            }
+        }
+    }
+
+    /**
+     * NEWTUBE(tablet-page): the width in px of the column beside the video, 0 where there is none. A
+     * large screen on its side gets one, like YouTube's: a third of the window, enough for a row
+     * of Up next and never so much that the video stops being the main thing.
+     */
+    private int sideColumnWidth() {
+        Configuration config = getResources().getConfiguration();
+        return Math.round(sideColumnWidthDp(isLargeScreen(), config.screenWidthDp, config.screenHeightDp)
+                * getApplicationContext().getResources().getConfiguration().densityDpi / 160f);
+    }
+
+    static float sideColumnWidthDp(boolean largeScreen, int windowWidthDp, int windowHeightDp) {
+        if (!largeScreen || windowWidthDp < SIDE_COLUMN_MIN_WINDOW_DP || windowWidthDp <= windowHeightDp) {
+            return 0f;
+        }
+        return Math.max(320f, Math.min(420f, windowWidthDp * 0.34f));
+    }
+
+    /** Material's "expanded" window: narrower, two columns would squeeze both. */
+    private static final int SIDE_COLUMN_MIN_WINDOW_DP = 840;
+
+    /**
+     * Shows the side column {@code width} px wide, or puts it away (0). The queue card and Up next
+     * are the same views in both places - moved, not copied, so everything that fills them stays
+     * as it is.
+     */
+    private void applySideColumn(int width) {
+        if (mWatchSide == null || mWatchRoot == null || !(mWatchContent instanceof ViewGroup)) {
+            return;
+        }
+        boolean side = width > 0;
+        if (side != mSideColumn) {
+            mSideColumn = side;
+            ViewGroup to = side ? mWatchSideContent : (ViewGroup) mWatchContent;
+            for (View view : new View[] {mQueueCard, mWatchRelatedLabel, mRelatedSkeleton, mWatchRelated}) {
+                if (view != null && view.getParent() != to) {
+                    if (view.getParent() instanceof ViewGroup) {
+                        ((ViewGroup) view.getParent()).removeView(view);
+                    }
+                    to.addView(view); // in order: they are the page's last children too
+                }
+            }
+            mWatchSide.scrollTo(0, 0);
+        }
+        mWatchSide.setVisibility(side ? View.VISIBLE : View.GONE);
+        if (side && mWatchSide.getLayoutParams().width != width) {
+            mWatchSide.getLayoutParams().width = width;
+            mWatchSide.requestLayout();
+        }
+        ViewGroup.MarginLayoutParams root = (ViewGroup.MarginLayoutParams) mWatchRoot.getLayoutParams();
+        if (root.getMarginEnd() != width) {
+            root.setMarginEnd(width);
+            mWatchRoot.setLayoutParams(root);
+        }
+    }
+
+    /** Fades what is written on the page (both columns), for the morphs. */
+    private void setPageContentAlpha(float alpha) {
+        if (mWatchContent != null) {
+            mWatchContent.setAlpha(alpha);
+        }
+        if (mWatchSideContent != null) {
+            mWatchSideContent.setAlpha(alpha);
+        }
+    }
+
+    /** Fades the page's own background (both columns), for the morphs. */
+    private void setPageBackgroundAlpha(float alpha) {
+        for (View page : new View[] {mWatchScroll, mWatchSide}) {
+            if (page != null && page.getBackground() != null) {
+                page.getBackground().mutate().setAlpha(Math.round(255f * alpha));
             }
         }
     }
@@ -1589,9 +1678,7 @@ public class MobilePlaybackActivity extends MobileActivity
     }
 
     private void clearBackdropForMorphStart() {
-        if (mWatchScroll != null && mWatchScroll.getBackground() != null) {
-            mWatchScroll.getBackground().mutate().setAlpha(0);
-        }
+        setPageBackgroundAlpha(0f);
         setWindowBackdropAlpha(0f);
     }
 
@@ -1897,10 +1984,20 @@ public class MobilePlaybackActivity extends MobileActivity
             return true;
         }
         int scrollY = mWatchScroll != null ? mWatchScroll.getScrollY() : 0;
+        // The colours are paired view by view with a fresh page, which has no side column yet.
+        int sideScrollY = mWatchSide != null ? mWatchSide.getScrollY() : 0;
+        applySideColumn(0);
         View fresh = getLayoutInflater().inflate(R.layout.activity_mobile_playback, new FrameLayout(this), false);
         View freshArea = fresh.findViewById(R.id.mobile_watch_area);
         List<RecyclerView> lists = new ArrayList<>();
         int skipped = freshArea != null ? ThemeRefresh.copyColors(liveArea, freshArea, lists) : 1;
+        View freshSide = fresh.findViewById(R.id.mobile_watch_side);
+        if (freshSide != null && mWatchSide != null) {
+            skipped += ThemeRefresh.copyColors(mWatchSide, freshSide, lists);
+        }
+        if (!isLandscape() && !mIsInPip && !mPipEnterPending) {
+            applySideColumn(sideColumnWidth());
+        }
         if (mCommentsPanel != null) {
             mCommentsPanel.onThemeChanged(); // before its rows are rebound
         }
@@ -1917,6 +2014,9 @@ public class MobilePlaybackActivity extends MobileActivity
         }
         if (mWatchScroll != null && scrollY > 0) {
             mWatchScroll.post(() -> mWatchScroll.scrollTo(0, scrollY));
+        }
+        if (mSideColumn && sideScrollY > 0) {
+            mWatchSide.post(() -> mWatchSide.scrollTo(0, sideScrollY));
         }
         NetPath.log("theme player in-place lists=" + lists.size() + " skipped=" + skipped);
         return true;
@@ -2065,9 +2165,7 @@ public class MobilePlaybackActivity extends MobileActivity
 
     private void applyCloseProgress(float p, float drop) {
         float content = Math.max(0f, 1f - p * 3f);
-        if (mWatchContent != null) {
-            mWatchContent.setAlpha(content);
-        }
+        setPageContentAlpha(content);
         if (mControlsRoot != null && mControlsRoot.getVisibility() == View.VISIBLE) {
             mControlsRoot.setAlpha(content);
         }
@@ -2078,9 +2176,7 @@ public class MobilePlaybackActivity extends MobileActivity
             mCommentsPanel.setMorphAlpha(content);
         }
         float backdrop = 1f - p;
-        if (mWatchScroll != null && mWatchScroll.getBackground() != null) {
-            mWatchScroll.getBackground().mutate().setAlpha(Math.round(255f * backdrop));
-        }
+        setPageBackgroundAlpha(backdrop);
         setWindowBackdropAlpha(backdrop);
         mVideoArea.setTranslationY(drop * p);
         mVideoArea.setAlpha(1f - p);
@@ -2611,6 +2707,7 @@ public class MobilePlaybackActivity extends MobileActivity
         if (mWatchScroll != null) {
             mWatchScroll.setVisibility(View.GONE);
         }
+        applySideColumn(0);
         if (mCommentsPanel != null) {
             mCommentsPanel.setSuspended(true);
         }
@@ -3696,6 +3793,16 @@ public class MobilePlaybackActivity extends MobileActivity
         int windowOrientation = getResources().getConfiguration().orientation;
         boolean toLandscape =
                 layoutOrientation() != Configuration.ORIENTATION_LANDSCAPE;
+        if (isLargeScreen()) {
+            if (mContainer != null) {
+                mContainer.removeCallbacks(mRotationFallback);
+            }
+            releaseFullscreenRequest();
+            mLargeScreenFullscreen = toLandscape;
+            onLayoutChosen();
+            armAutoHide();
+            return;
+        }
         int target = toLandscape
                 ? Configuration.ORIENTATION_LANDSCAPE : Configuration.ORIENTATION_PORTRAIT;
         if (mContainer != null) {
@@ -3854,7 +3961,32 @@ public class MobilePlaybackActivity extends MobileActivity
         return layoutOrientation(getResources().getConfiguration().orientation);
     }
 
+    /**
+     * NEWTUBE(tablet-page): on a large screen the page has room beside or under the video whichever
+     * way the screen is held, so fullscreen has nothing to do with the orientation there: a video
+     * opens inline, and only the button or a swipe enters and leaves fullscreen, as in YouTube. A
+     * rotation keeps whichever it was. (It used to follow the window, so on a tablet on its side
+     * every video opened in fullscreen.)
+     */
+    private boolean mLargeScreenFullscreen;
+    private boolean mLargeScreen;
+
+    /** Remembered through a PiP stint, whose tiny window says nothing about the screen. */
+    private boolean isLargeScreen() {
+        if (!mIsInPip && !mPipEnterPending && !mPipLayoutHold && !isInPipModeNow()) {
+            mLargeScreen = getApplicationContext().getResources().getConfiguration()
+                    .smallestScreenWidthDp >= 600;
+        }
+        return mLargeScreen;
+    }
+
     private int layoutOrientation(int windowOrientation) {
+        if (isLargeScreen()) {
+            mLayoutOverride = Configuration.ORIENTATION_UNDEFINED; // a fold opened: its own rule from here
+            mLayoutOverrideBase = Configuration.ORIENTATION_UNDEFINED;
+            return mLargeScreenFullscreen
+                    ? Configuration.ORIENTATION_LANDSCAPE : Configuration.ORIENTATION_PORTRAIT;
+        }
         if (mLayoutOverride != Configuration.ORIENTATION_UNDEFINED) {
             // A PiP stint (entering, pinned, and until the expanded player resumes) reports the
             // PiP window's shape, not a rotation: keep the override through it, so a portrait
@@ -3881,6 +4013,11 @@ public class MobilePlaybackActivity extends MobileActivity
         mLayoutOverride = orientation;
         mLayoutOverrideBase = orientation == Configuration.ORIENTATION_UNDEFINED
                 ? Configuration.ORIENTATION_UNDEFINED : window;
+        onLayoutChosen();
+    }
+
+    /** The layout changed in place, without a rotation: lay the player out for it. */
+    private void onLayoutChosen() {
         if (mIsInPip || mPipEnterPending) {
             return;
         }
@@ -3907,8 +4044,7 @@ public class MobilePlaybackActivity extends MobileActivity
         if (Build.VERSION.SDK_INT >= 24 && isInMultiWindowMode()) {
             return true;
         }
-        return getApplicationContext().getResources().getConfiguration()
-                .smallestScreenWidthDp >= 600;
+        return isLargeScreen();
     }
 
     /**
@@ -5879,14 +6015,9 @@ public class MobilePlaybackActivity extends MobileActivity
         // background more slowly. This reads as a black sheet becoming transparent while the live
         // video remains fully opaque above it.
         float contentAlpha = Math.max(0f, 1f - f * 5f);
-        if (mWatchContent != null) {
-            mWatchContent.setAlpha(contentAlpha);
-        }
+        setPageContentAlpha(contentAlpha);
         float backdrop = morphBackdropAlpha(settled, mMorphOverOwnBackdrop); // NEWTUBE(no-host-minimize)
-        if (mWatchScroll != null && mWatchScroll.getBackground() != null) {
-            int backdropAlpha = Math.round(255f * backdrop);
-            mWatchScroll.getBackground().mutate().setAlpha(backdropAlpha);
-        }
+        setPageBackgroundAlpha(backdrop);
         setWindowBackdropAlpha(backdrop);
         if (mControlsRoot != null && mControlsRoot.getVisibility() == View.VISIBLE) {
             mControlsRoot.setAlpha(contentAlpha);
@@ -5973,12 +6104,8 @@ public class MobilePlaybackActivity extends MobileActivity
         mVideoArea.setTranslationY(0f);
         mVideoArea.setTranslationZ(0f);
         restoreVideoAreaOutline();
-        if (mWatchContent != null) {
-            mWatchContent.setAlpha(1f);
-        }
-        if (mWatchScroll != null && mWatchScroll.getBackground() != null) {
-            mWatchScroll.getBackground().mutate().setAlpha(255);
-        }
+        setPageContentAlpha(1f);
+        setPageBackgroundAlpha(1f);
         setWindowBackdropAlpha(1f);
         if (mControlsRoot != null) {
             mControlsRoot.setAlpha(mControlsVisible ? 1f : 0f);
@@ -7838,6 +7965,9 @@ public class MobilePlaybackActivity extends MobileActivity
             }
             if (mWatchScroll != null) {
                 mWatchScroll.scrollTo(0, 0);
+            }
+            if (mWatchSide != null) {
+                mWatchSide.scrollTo(0, 0);
             }
         }
 
