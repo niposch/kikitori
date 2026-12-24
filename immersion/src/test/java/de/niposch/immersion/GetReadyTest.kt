@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class GetReadyTest {
-    private val cues = listOf("発酵させると、", "この発酵がとても大事なんです。", "やっぱり時間がかかる", "ぬか床の匂い").mapIndexed { i, text -> Cue(i * 1000L, i * 1000L + 900, text) }
+    private val cues = listOf("発酵させると、", "この発酵がとても大事なんです。", "やっぱり時間がかかる", "ぬか床の匂い", "雑誌の発行").mapIndexed { i, text -> Cue(i * 1000L, i * 1000L + 900, text) }
 
     private fun word(line: Int, said: String, word: String = said, reading: String = said, rank: Int = 5000, state: Int = -1): LineWord {
         val at = cues[line].text.indexOf(said)
@@ -43,7 +43,7 @@ class GetReadyTest {
     }
 
     @Test fun whatIsMisheardForARarerWordIsLeftOut() {
-        val found = LineWords(listOf(word(3, "発行", reading = "はっこう", rank = 4000), word(1, "発酵", reading = "はっこう", rank = 15000)), anki = false)
+        val found = LineWords(listOf(word(4, "発行", reading = "はっこう", rank = 4000), word(1, "発酵", reading = "はっこう", rank = 15000)), anki = false)
         assertEquals(listOf("発酵"), GetReady.words(found, cues, 10, automatic = true).map { it.key })
         assertEquals(2, GetReady.words(found, cues, 10).size)
     }
