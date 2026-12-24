@@ -202,7 +202,10 @@ internal class ImmersionSession(
     fun open(info: MediaItemFormatInfo) {
         // The same video opened again after a hiccup keeps its lines
         if (info.videoId == video?.videoId && track != null) return
-        if (info.videoId != video?.videoId) picked = Tab.LINES
+        if (info.videoId != video?.videoId) {
+            picked = Tab.LINES
+            language = null
+        }
         video = info
         load()
     }
@@ -232,8 +235,10 @@ internal class ImmersionSession(
         offset = settings.offset(info.videoId.orEmpty())
         follower = LineFollower(emptyList())
         Immersion.sink?.memory?.clear()
-        val source = if (settings.enabled && !info.isLive) CaptionLoader.pick(info.subtitles, settings.learning) else null
-        Log.d(TAG, "video ${info.videoId}: ${info.subtitles?.size ?: 0} caption tracks, ${settings.learning}: ${source?.let { if (it.automatic) "automatic" else "by people" } ?: "none"}")
+        languages = if (info.isLive) emptyList() else CaptionLoader.languages(info.subtitles, settings.learned, info.title.orEmpty() + "\n" + info.description.orEmpty().take(ABOUT))
+        if (language !in languages) language = languages.firstOrNull()
+        val source = if (settings.enabled && !info.isLive) language?.let { CaptionLoader.pick(info.subtitles, it) } else null
+        Log.d(TAG, "video ${info.videoId}: ${info.subtitles?.size ?: 0} caption tracks, ${settings.learned}: $language ${source?.let { if (it.automatic) "automatic" else "by people" } ?: "none"}")
         panels.forEach { it.showTrack(activity.getString(R.string.immersion_loading)) }
         available = source != null
         lacking = source == null && settings.enabled && !info.isLive
@@ -281,6 +286,10 @@ internal class ImmersionSession(
         return done.isNotEmpty()
     }
 
+    /** The languages learned that this video has lines in, and the one shown */
+    private var languages = emptyList<String>()
+    private var language: String? = null
+
     private var available = false
     /** The video has no lines in the language being learned */
     var lacking = false
@@ -295,7 +304,7 @@ internal class ImmersionSession(
     private fun description(): String {
         selected?.let { return activity.getString(R.string.immersion_selected, it.last - it.first + 1) }
         val track = track ?: return ""
-        val about = activity.getString(if (track.automatic) R.string.immersion_automatic else R.string.immersion_human, Locale(track.language).displayLanguage)
+        val about = activity.getString(if (track.automatic) R.string.immersion_automatic else R.string.immersion_human, Settings.nameOf(track.language))
         return if (untranslated) about + " · " + activity.getString(R.string.immersion_untranslated) else about
     }
 
@@ -548,10 +557,10 @@ internal class ImmersionSession(
             val yomitori = yomitoriFor(track)
             val found = yomitori?.words(context, texts, track.language)
             val split = SystemClock.uptimeMillis()
-            val words = found?.let { yomitori.withMeanings(context, GetReady.words(it, track.cues, CANDIDATES, track.automatic)) }
+            val words = found?.let { yomitori.withMeanings(context, GetReady.words(it, track.cues, MOST_READY, track.automatic)) }
             main.post { if (now == generation) { readyWords = words; showReady() } }
             val meant = SystemClock.uptimeMillis()
-            val grammar = if (words == null) emptyList() else GetReady.grammar(yomitori.grammar(context, texts, track.language), track.cues, CANDIDATES)
+            val grammar = if (words == null) emptyList() else GetReady.grammar(yomitori.grammar(context, texts, track.language), track.cues, MOST_READY)
             Log.d(TAG, "get ready: ${texts.size} lines, ${found?.all?.size} words in ${split - began} ms, anki ${found?.anki}, meanings in ${meant - split} ms, grammar in ${SystemClock.uptimeMillis() - meant} ms")
             main.post {
                 if (now != generation) return@post
@@ -571,11 +580,11 @@ internal class ImmersionSession(
             readyFailed -> ready.say(R.string.immersion_ready_failed)
             // The grammar may take longer: the words are there meanwhile
             words == null || words.isEmpty() && readyLooking -> ready.say(R.string.immersion_ready_looking)
-            else -> ready.show(words.filter { it.key !in known }.take(READY_WORDS), readyGrammar.filter { it.key !in knownGrammar }.take(READY_GRAMMAR))
+            else -> ready.show(words.filter { it.key !in known }, readyGrammar.filter { it.key !in knownGrammar })
         }
     }
 
-    /** It goes, here and before other videos, and the next one takes its place */
+    /** It goes, here and before other videos */
     fun markKnown(preview: Preview, grammar: Boolean) {
         settings.addKnown(preview.key, grammar)
         showReady()
@@ -879,7 +888,10 @@ internal class ImmersionSession(
 
     // ---- Settings ----
 
-    fun showMenu() = ImmersionMenu.show(activity, settings, video?.videoId, after.takeIf { track != null }, ::goOnWith, onLanguages = ::load, onLook = {
+    fun showMenu() = ImmersionMenu.show(activity, settings, video?.videoId, after.takeIf { track != null }, ::goOnWith, languages, language, onLanguage = {
+        language = it
+        load()
+    }, onLanguages = ::load, onLook = {
         setModes()
         place()
     }, onOffset = {
@@ -890,11 +902,11 @@ internal class ImmersionSession(
 
     companion object {
         const val TAG = "Immersion"
-        private const val READY_WORDS = 6
-        private const val READY_GRAMMAR = 2
-        /** As many as there are to take the place of those known already */
-        private const val CANDIDATES = 40
+        /** The most words, and constructions, to get ready with: as many as Yomitori says the meanings of at once */
+        private const val MOST_READY = 100
         private const val JUST_BEGUN_MS = 20_000L
+        /** So much of a video's description says its language; what follows is often links */
+        private const val ABOUT = 600
         private const val BRIEFLY_MS = 1_800L
         /** How long to wait before each try for YouTube's translation, which it often refuses at first */
         private val RETRIES_MS = listOf(0L, 2_000L, 6_000L)

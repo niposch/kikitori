@@ -96,69 +96,69 @@ class FirstStartActivity : Activity() {
 
     private fun showLanguages() {
         start(getString(R.string.first_languages))
-        val learning = settings.learning.takeIf { settings.learningPicked }
-        choice(R.string.first_learning, learning) {
-            settings.learning = it
-            // Not translated into itself
-            if (settings.translation == it) settings.translation = Settings.translationFor(Locale.getDefault().language, it)
-        }
-        val main = settings.translation.takeIf { it != learning }
-        choice(R.string.first_main, main, without = learning) { settings.translation = it }
+        val learned = settings.learned.takeIf { settings.learningPicked }
+        card(R.string.first_learning, learned?.joinToString(", ", transform = Settings::nameOf)) { ImmersionMenu.chooseLearned(this, settings, ::show) }
+        // Not translated into itself, but one of several learned may be
+        val main = settings.translation.takeIf { listOf(it) != learned }
+        choice(R.string.first_main, main, without = learned?.singleOrNull()) { settings.translation = it }
         button(R.string.first_next, main = true) { go(1) }.apply {
-            isEnabled = learning != null && main != null
+            isEnabled = learned != null && main != null
             alpha = if (isEnabled) 1f else 0.4f
         }
     }
 
-    /** What Yomitori can do for the language learned, and what's missing */
+    /** What Yomitori can do for the languages learned, and what's missing */
     private fun checkYomitori() {
-        val language = settings.learning
         val yomitori = Yomitori.installed(this)
-        val knows = yomitori?.knows(language) ?: (language in Yomitori.SINCE_EVER)
+        // Of several, those it doesn't know open elsewhere, which the first tap says
+        val languages = settings.learned.filter { yomitori?.knows(it) ?: (it in Yomitori.NEWEST_KNOWS) }
         when {
-            !knows -> elsewhere(getString(R.string.first_other), getString(R.string.first_other_text, Settings.nameOf(language)))
+            languages.isEmpty() -> elsewhere(getString(R.string.first_other), getString(R.string.first_other_text, settings.learned.joinToString(", ", transform = Settings::nameOf)))
             yomitori == null && Build.VERSION.SDK_INT < 30 -> elsewhere(getString(R.string.first_old_android), getString(R.string.first_old_android_text))
             yomitori == null -> missing(R.string.first_missing, R.string.first_missing_text, R.string.immersion_get_yomitori) { Updates.openYomitori(this, null) }
             yomitori.fit == Yomitori.Fit.YOMITORI_TOO_OLD ->
                 missing(R.string.immersion_yomitori_old_title, R.string.immersion_yomitori_old, R.string.immersion_update_yomitori) { Updates.openYomitori(this, yomitori) }
             yomitori.fit == Yomitori.Fit.KIKITORI_TOO_OLD ->
                 missing(R.string.immersion_kikitori_old_title, R.string.immersion_kikitori_old, R.string.immersion_update_kikitori) { Updates.openKikitori(this) }
-            else -> askYomitori(yomitori, language)
+            else -> askYomitori(yomitori, languages)
         }
     }
 
     /** [again]: what's on the page stays until there's an answer */
-    private fun askYomitori(yomitori: Yomitori, language: String, again: Boolean = false) {
+    private fun askYomitori(yomitori: Yomitori, languages: List<String>, again: Boolean = false) {
         if (!again) start(getString(R.string.first_checking))
         val question = ++asked
         worker.execute {
-            val dictionary = yomitori.dictionaryFor(applicationContext, language)
+            val dictionaries = languages.associateWith { yomitori.dictionaryFor(applicationContext, it) }
             runOnUiThread {
                 if (question != asked || isDestroyed) return@runOnUiThread
-                if (dictionary == Yomitori.Dictionary.COMING) {
+                if (Yomitori.Dictionary.COMING in dictionaries.values) {
                     if (!again) {
                         start(getString(R.string.first_coming))
                         text(getString(R.string.first_coming_text))
                         button(R.string.immersion_done, main = true) { finishSetup() }
                     }
-                    page.postDelayed({ if (question == asked) askYomitori(yomitori, language, again = true) }, AGAIN_MS)
-                } else if (dictionary == Yomitori.Dictionary.MISSING) {
-                    missing(R.string.first_empty, R.string.first_empty_text, R.string.first_open_yomitori) {
-                        packageManager.getLaunchIntentForPackage(yomitori.component.packageName)?.let(::startActivity)
+                    page.postDelayed({ if (question == asked) askYomitori(yomitori, languages, again = true) }, AGAIN_MS)
+                } else if (Yomitori.Dictionary.MISSING in dictionaries.values) {
+                    val without = languages.filter { dictionaries[it] == Yomitori.Dictionary.MISSING }
+                    missing(R.string.first_empty, getString(R.string.first_empty_text, without.joinToString(", ", transform = Settings::nameOf)), R.string.first_open_yomitori) {
+                        Lookup.setUp(this, yomitori, without)
                     }
                 } else {
-                    start(getString(if (dictionary == Yomitori.Dictionary.THERE) R.string.first_ready else R.string.first_installed))
+                    start(getString(if (dictionaries.values.all { it == Yomitori.Dictionary.THERE }) R.string.first_ready else R.string.first_installed))
                     text(getString(R.string.first_try))
-                    sentence(yomitori)
+                    for (language in languages.take(MOST_SENTENCES)) sentence(yomitori, language)
                     button(R.string.immersion_done, main = true) { finishSetup() }
                 }
             }
         }
     }
 
-    private fun missing(title: Int, text: Int, button: Int, open: () -> Unit) {
+    private fun missing(title: Int, text: Int, button: Int, open: () -> Unit) = missing(title, getString(text), button, open)
+
+    private fun missing(title: Int, text: String, button: Int, open: () -> Unit) {
         start(getString(title))
-        text(getString(text))
+        text(text)
         button(button, main = true, open)
         button(R.string.immersion_not_now, main = false) { finishSetup() }
     }
@@ -168,14 +168,13 @@ class FirstStartActivity : Activity() {
         start(title)
         if (Lookup.hasOtherApp(this)) {
             text(text)
-            sentence(null)
+            sentence(null, settings.learning)
         } else text(getString(R.string.first_no_app))
         button(R.string.immersion_done, main = true) { finishSetup() }
     }
 
     /** Looks words up just as a line in a video does */
-    private fun sentence(yomitori: Yomitori?) {
-        val language = settings.learning
+    private fun sentence(yomitori: Yomitori?, language: String) {
         add(CueTextView(this).apply {
             text = SENTENCES.getValue(language)
             textSize = 28f
@@ -221,26 +220,31 @@ class FirstStartActivity : Activity() {
     /** A card with a language to pick, among all but [without] */
     private fun choice(label: Int, now: String?, without: String? = null, set: (String) -> Unit) {
         val languages = Settings.LANGUAGES.filter { it != without }
+        card(label, now?.let(Settings::nameOf)) {
+            AlertDialog.Builder(this)
+                .setTitle(label)
+                .setSingleChoiceItems(languages.map(Settings::nameOf).toTypedArray(), languages.indexOf(now)) { dialog, which ->
+                    set(languages[which])
+                    dialog.dismiss()
+                    show()
+                }
+                .showRounded(this)
+        }
+    }
+
+    /** A card with a [label] and what's picked, if anything is; a tap picks */
+    private fun card(label: Int, now: String?, pick: () -> Unit) {
         add(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(14), dp(20), dp(14))
             background = RippleDrawable(ColorStateList.valueOf(colors.ink.alpha(40)), rounded(colors.card, dp(20)), null)
             addView(TextView(context).apply { setText(label); textSize = 14f; setTextColor(colors.sub) })
             addView(TextView(context).apply {
-                text = now?.let(Settings::nameOf) ?: getString(R.string.first_choose)
+                text = now ?: getString(R.string.first_choose)
                 textSize = 20f
                 setTextColor(if (now == null) colors.blue else colors.ink)
             })
-            setOnClickListener {
-                AlertDialog.Builder(context)
-                    .setTitle(label)
-                    .setSingleChoiceItems(languages.map(Settings::nameOf).toTypedArray(), languages.indexOf(now)) { dialog, which ->
-                        set(languages[which])
-                        dialog.dismiss()
-                        show()
-                    }
-                    .showRounded(context)
-            }
+            setOnClickListener { pick() }
         }, top = 16)
     }
 
@@ -259,6 +263,7 @@ class FirstStartActivity : Activity() {
 
     internal companion object {
         private const val STEP = "step"
+        private const val MOST_SENTENCES = 3
         private const val MOST_WIDE = 560
         private const val AGAIN_MS = 2000L
 

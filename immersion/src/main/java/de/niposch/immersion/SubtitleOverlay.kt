@@ -56,7 +56,7 @@ internal class SubtitleOverlay(context: Context, private val session: ImmersionS
         val cue = session.track?.cues?.getOrNull(index)
         hint.visibility = if (controls && session.lacking || session.failed && (controls || session.justFailed)) View.VISIBLE else View.GONE
         if (session.failed) hint.setText(R.string.immersion_failed)
-        else if (session.lacking) hint.text = context.getString(R.string.immersion_lacking, Locale(session.settings.learning).displayLanguage)
+        else if (session.lacking) hint.text = context.getString(R.string.immersion_lacking, session.settings.learned.joinToString(", ") { Locale(it).displayLanguage })
         if (index == shown && !again) return fit(controls)
         shown = index
         revealed = false

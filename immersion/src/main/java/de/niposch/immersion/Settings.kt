@@ -30,7 +30,15 @@ class Settings(context: Context) {
     var resume by flag("resume_after_lookup", true)
     /** The transcript beside the video in full screen */
     var sidePanelOpen by flag("side_panel_open", false)
+    /** The language learned, the first of them if there are several */
     var learning by text("learning") { "ja" }
+    /** All the languages learned, [learning] first */
+    var learned: List<String>
+        get() = (listOf(learning) + prefs.getString("learned", null).orEmpty().split(',').filter { it in LANGUAGES }).distinct()
+        set(value) {
+            if (value.isEmpty()) return
+            prefs.edit().putString("learned", value.joinToString(",")).putString("learning", value.first()).apply()
+        }
     /** The phone's language until another is picked */
     var translation by text("translation") { translationFor(Locale.getDefault().language, learning) }
     var textScale: Float

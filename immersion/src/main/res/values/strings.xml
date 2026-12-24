@@ -21,6 +21,8 @@
     <string name="immersion_ready_failed">That didn\'t work. Open this tab again to retry.</string>
     <string name="immersion_ready_words">Words you may not know yet</string>
     <string name="immersion_ready_grammar">Grammar</string>
+    <string name="immersion_ready_more_words">More words</string>
+    <string name="immersion_ready_more_grammar">More grammar</string>
     <string name="immersion_ready_known">I know this</string>
     <string name="immersion_ready_hear">Hear this line</string>
     <string name="immersion_ready_watch">Watch</string>
@@ -47,7 +49,8 @@
     <string name="immersion_human">%1$s subtitles</string>
     <string name="immersion_failed">The subtitles couldn\'t be loaded. Tap to try again.</string>
     <string name="immersion_loading">Loading subtitles…</string>
-    <string name="immersion_learning">Language you\'re learning</string>
+    <string name="immersion_learning">Languages you\'re learning</string>
+    <string name="immersion_language_here">Subtitles in this video</string>
     <string name="immersion_translation_language">Translation language</string>
     <string name="immersion_resume">Play on after looking up a word</string>
     <string name="immersion_text_size">Text size</string>
@@ -78,7 +81,7 @@
     <string name="first_installed">Yomitori is installed</string>
     <string name="first_try">In a video, you can tap any word in the subtitles. Try it here:</string>
     <string name="first_empty">Yomitori needs dictionaries</string>
-    <string name="first_empty_text">Open it to download them, then come back.</string>
+    <string name="first_empty_text">Open it to download the ones for %1$s, then come back.</string>
     <string name="first_coming">Yomitori is getting its dictionaries</string>
     <string name="first_coming_text">That takes a minute or two. You can go on already.</string>
     <string name="first_open_yomitori">Open Yomitori</string>

@@ -35,7 +35,7 @@ internal object Updates {
 internal object UpdateDialog {
     /** No [yomitori]: there's none, or none for the [language]. [onStay] if the user doesn't go for the update */
     fun show(activity: Activity, yomitori: Yomitori?, onStay: () -> Unit, language: String = "ja") {
-        if (yomitori == null && language.substringBefore('-') !in Yomitori.SINCE_EVER) {
+        if (yomitori == null && language.substringBefore('-') !in Yomitori.NEWEST_KNOWS) {
             AlertDialog.Builder(activity)
                 .setTitle(R.string.immersion_no_dictionary_title)
                 .setMessage(activity.getString(R.string.immersion_no_other_app, Settings.nameOf(language)))

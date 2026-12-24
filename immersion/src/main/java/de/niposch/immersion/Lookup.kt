@@ -41,6 +41,14 @@ internal object Lookup {
     const val ACTION = "de.niposch.yomitori.action.LOOK_UP"
     const val EXTRA = "de.niposch.yomitori.extra."
 
+    /** Has [yomitori] set [languages] up; one from before there were others than Japanese just opens */
+    fun setUp(activity: Activity, yomitori: Yomitori, languages: List<String>) {
+        val intent = if (yomitori.hasLanguages) Intent(ACTION).setType("text/plain").setComponent(yomitori.component)
+            .putExtra(EXTRA + "VERSION", yomitori.version).putExtra(EXTRA + "LANGUAGE", languages.joinToString(","))
+        else activity.packageManager.getLaunchIntentForPackage(yomitori.component.packageName) ?: return
+        runCatching { activity.startActivity(intent) }
+    }
+
     /** False if there's no app to look it up in. A [yomitori] must understand this app ([Yomitori.fit]) */
     fun send(activity: Activity, moment: Moment, yomitori: Yomitori?): Boolean {
         if (yomitori == null) return sendWord(activity, moment)

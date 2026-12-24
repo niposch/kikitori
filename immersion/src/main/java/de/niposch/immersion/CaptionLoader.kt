@@ -9,6 +9,17 @@ import java.net.URL
 object CaptionLoader {
     class Source(val url: String, val language: String, val automatic: Boolean)
 
+    /** Whether [language]'s automatic track is there: it's made from what's said, so that's the language spoken */
+    private fun isSpoken(subtitles: List<MediaSubtitle>?, language: String) = subtitles.orEmpty().any { it.isAutomatic() && it.languageCode.isLanguage(language) }
+
+    /** Which of the languages [learned] a video has lines in: the one it's spoken in first, as its automatic track says or else the video's title and description ([about]), then in their order */
+    fun languages(subtitles: List<MediaSubtitle>?, learned: List<String>, about: String = ""): List<String> {
+        val there = learned.filter { pick(subtitles, it) != null }
+        if (there.size < 2) return there
+        val spoken = there.firstOrNull { isSpoken(subtitles, it) } ?: TextLanguage.of(about, there) ?: return there
+        return listOf(spoken) + (there - spoken)
+    }
+
     /** [language]'s track, one written by people before an automatic one; null if the video has none */
     fun pick(subtitles: List<MediaSubtitle>?, language: String): Source? = subtitles.orEmpty()
         .filter { it.baseUrl != null && it.languageCode.isLanguage(language) && !it.baseUrl.contains("&tlang=") }

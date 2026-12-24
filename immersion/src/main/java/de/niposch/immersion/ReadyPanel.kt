@@ -13,8 +13,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 /**
- * Under the video, on a tab of its own: a few words and a construction or two from this video that may be
- * new, each with a line of it to hear. Only there for who opens it.
+ * Under the video, on a tab of its own: words and constructions from this video that may be new, the most
+ * helpful first, each with a line of it to hear. As many as someone likes to look at: the video is a tap
+ * away all the time. Only there for who opens it.
  */
 @SuppressLint("ViewConstructor")
 internal class ReadyPanel(context: Context, private val session: ImmersionSession) : LinearLayout(context) {
@@ -23,7 +24,12 @@ internal class ReadyPanel(context: Context, private val session: ImmersionSessio
         orientation = VERTICAL
         setPadding(dp(12), 0, dp(12), dp(16))
     }
-    private val scroll = ScrollView(context).apply { addView(list) }
+    private val scroll = ScrollView(context).apply {
+        addView(list)
+        setOnScrollChangeListener { _, _, _, _, _ -> addMore() }
+    }
+    /** What's still to be added to [list], as it's scrolled to: a hundred cards at once take too long */
+    private val rest = ArrayDeque<() -> Unit>()
 
     init {
         orientation = VERTICAL
@@ -42,6 +48,7 @@ internal class ReadyPanel(context: Context, private val session: ImmersionSessio
 
     /** Says only [text]: that it's being looked for, or that there's nothing */
     fun say(text: Int) {
+        rest.clear()
         list.removeAllViews()
         list.addView(TextView(context).apply {
             setText(text)
@@ -54,11 +61,27 @@ internal class ReadyPanel(context: Context, private val session: ImmersionSessio
 
     fun show(words: List<Preview>, grammar: List<Preview>) {
         if (words.isEmpty() && grammar.isEmpty()) return say(R.string.immersion_ready_nothing)
+        val there = list.childCount
+        rest.clear()
         list.removeAllViews()
-        if (words.isNotEmpty()) heading(R.string.immersion_ready_words)
-        for (word in words) card(word, grammar = false)
-        if (grammar.isNotEmpty()) heading(R.string.immersion_ready_grammar)
-        for (construction in grammar) card(construction, grammar = true)
+        // Some of both before the rest, or the grammar would never be reached
+        section(R.string.immersion_ready_words, words.take(FIRST_WORDS), grammar = false)
+        section(R.string.immersion_ready_grammar, grammar.take(FIRST_GRAMMAR), grammar = true)
+        section(R.string.immersion_ready_more_words, words.drop(FIRST_WORDS), grammar = false)
+        section(R.string.immersion_ready_more_grammar, grammar.drop(FIRST_GRAMMAR), grammar = true)
+        add(maxOf(there, AT_ONCE)) // as far as it was, so that it stays where it's scrolled to
+    }
+
+    private fun section(heading: Int, previews: List<Preview>, grammar: Boolean) {
+        if (previews.isEmpty()) return
+        rest += { heading(heading) }
+        for (preview in previews) rest += { card(preview, grammar) }
+    }
+
+    private fun add(count: Int) = repeat(count) { rest.removeFirstOrNull()?.invoke() }
+
+    private fun addMore() {
+        if (rest.isNotEmpty() && list.height - scroll.scrollY - scroll.height < scroll.height) add(AT_ONCE)
     }
 
     private fun heading(text: Int) = list.addView(TextView(context).apply {
@@ -110,4 +133,11 @@ internal class ReadyPanel(context: Context, private val session: ImmersionSessio
 
     /** Nothing in it to be found while it isn't there */
     fun shown(on: Boolean) { visibility = if (on) View.VISIBLE else View.GONE }
+
+    private companion object {
+        const val FIRST_WORDS = 10
+        const val FIRST_GRAMMAR = 5
+        /** More than fit on a tablet's screen */
+        const val AT_ONCE = 16
+    }
 }

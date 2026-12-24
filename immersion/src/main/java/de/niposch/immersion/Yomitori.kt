@@ -23,6 +23,9 @@ internal class Yomitori(val component: ComponentName, newest: Int?, oldest: Int?
     /** Whether it can look up words of [language] (ja, or ja-JP) */
     fun knows(language: String) = language.substringBefore('-').lowercase() in languages
 
+    /** Whether it has other languages than Japanese to set up */
+    val hasLanguages get() = languages != SINCE_EVER
+
     enum class Dictionary { THERE, COMING, MISSING }
 
     /**
@@ -98,12 +101,14 @@ internal class Yomitori(val component: ComponentName, newest: Int?, oldest: Int?
         /** What a Yomitori knows that doesn't say, and what one still to be installed surely does */
         val SINCE_EVER = setOf("ja")
 
+        /** What the newest one looks up, for who has none yet */
+        val NEWEST_KNOWS = "ja,en,es,fr,de,it,ko,zh,pt,ru,nl,sv,tr,pl,el,uk,cs,id".split(',').toSet()
+
         fun languages(said: String?) = said?.split(',')?.map { it.trim().lowercase() }?.filter { it.isNotEmpty() }?.toSet()?.ifEmpty { null } ?: SINCE_EVER
 
         private const val META = "de.niposch.yomitori.lookup."
         private const val RELEASE = "de.niposch.yomitori"
         private const val DEBUG = "$RELEASE.debug"
-        private const val READY = "$RELEASE.ready"
 
         /** What [newest] and [oldest] of Yomitori's mean for an app that can send [ours]. None: from before it said so */
         fun fit(newest: Int?, oldest: Int?, ours: IntRange = OLDEST..NEWEST): Fit = when {
@@ -112,8 +117,8 @@ internal class Yomitori(val component: ComponentName, newest: Int?, oldest: Int?
             else -> Fit.FITS
         }
 
-        /** This experiment's debug build looks for Yomitori's of the same first, then its debug build, a release for the release */
-        fun preferred(debug: Boolean) = if (debug) listOf(READY, DEBUG, RELEASE) else listOf(RELEASE, DEBUG)
+        /** A debug build looks for Yomitori's debug build first, a release for the release */
+        fun preferred(debug: Boolean) = if (debug) listOf(DEBUG, RELEASE) else listOf(RELEASE, DEBUG)
 
         fun installed(context: Context): Yomitori? {
             val found = context.packageManager
