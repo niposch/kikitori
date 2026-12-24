@@ -27,7 +27,31 @@
     android:id="@+id/mobile_player_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@android:color/transparent">
+    android:background="@android:color/transparent"
+    android:clipChildren="false">
+
+    <!-- NEWTUBE(tablet-page): a large screen on its side puts the queue and Up next in a column
+         beside the video (MobilePlaybackActivity.applySideColumn moves them here and back);
+         everywhere else they are part of the page below and this stays gone. It comes first so
+         that the video, on its way to the mini player, passes over it. -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/mobile_watch_side"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="end"
+        android:background="?attr/newtubeColorBackground"
+        android:fillViewport="true"
+        android:scrollbars="vertical"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/mobile_watch_side_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="24dp" />
+
+    </androidx.core.widget.NestedScrollView>
 
     <com.newtube.mobile.ui.playback.WatchRootLayout
         android:id="@+id/mobile_watch_root"

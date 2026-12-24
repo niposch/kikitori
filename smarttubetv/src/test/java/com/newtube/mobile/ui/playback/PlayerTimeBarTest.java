@@ -89,6 +89,62 @@ public class PlayerTimeBarTest {
         assertTrue(mCancelArmed.isEmpty());
     }
 
+    /** Records what a pull hands over, and takes the touch or not. */
+    private void setPullListener(boolean take) {
+        mBar.setPullListener(new PlayerTimeBar.PullListener() {
+            @Override
+            public boolean onPullUp(long positionMs, long originMs) {
+                mEvents.add("pull " + positionMs + " from " + originMs);
+                return take;
+            }
+
+            @Override
+            public void onPullMove(float dx) {
+                mEvents.add("fine " + Math.round(dx));
+            }
+        });
+    }
+
+    private void touchAt(int action, float x, float y) {
+        long now = SystemClock.uptimeMillis();
+        if (action == MotionEvent.ACTION_DOWN) {
+            mDownTime = now;
+        }
+        MotionEvent event = MotionEvent.obtain(mDownTime, now, action, x, y, 0);
+        mBar.onTouchEvent(event);
+        event.recycle();
+    }
+
+    @Test
+    public void aDragPulledUpSeeksNothingAndGoesOnFinely() {
+        setPullListener(true);
+        touchAt(MotionEvent.ACTION_DOWN, 300, 9);
+        touchAt(MotionEvent.ACTION_MOVE, 406, 9);
+        touchAt(MotionEvent.ACTION_MOVE, 406, -30); // a thumb's arc: still the drag
+        touchAt(MotionEvent.ACTION_MOVE, 406, -45);
+        touchAt(MotionEvent.ACTION_MOVE, 420, -60);
+        touchAt(MotionEvent.ACTION_MOVE, 410, 5); // coming back down does not bring the drag back
+        touchAt(MotionEvent.ACTION_UP, 410, 5);
+        assertEquals(Arrays.asList("start 50000", "move 60000", "pull 60000 from 50000", "cancel 50000",
+                "fine 14", "fine -10"), mEvents);
+
+        mEvents.clear(); // the next touch is an ordinary one again
+        touchAt(MotionEvent.ACTION_DOWN, 300, 9);
+        touchAt(MotionEvent.ACTION_MOVE, 406, 9);
+        touchAt(MotionEvent.ACTION_UP, 406, 9);
+        assertEquals(Arrays.asList("start 50000", "move 60000", "stop 60000"), mEvents);
+    }
+
+    @Test
+    public void aPullNobodyWantsStaysADrag() {
+        setPullListener(false);
+        touchAt(MotionEvent.ACTION_DOWN, 300, 9);
+        touchAt(MotionEvent.ACTION_MOVE, 406, 9);
+        touchAt(MotionEvent.ACTION_MOVE, 406, -60);
+        touchAt(MotionEvent.ACTION_UP, 406, -60);
+        assertEquals("stop 60000", last());
+    }
+
     @Test
     public void aTapSeeksNothing() {
         assertTrue(touch(MotionEvent.ACTION_DOWN, 800));

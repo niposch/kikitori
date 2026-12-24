@@ -253,6 +253,16 @@ public class MobilePlaybackActivity extends MobileActivity
     private View mWatchRoot;
     private NestedScrollView mWatchScroll;
     private View mWatchContent;
+    /** NEWTUBE(tablet-page): the column beside the video and what it holds (applySideColumn). */
+    private NestedScrollView mWatchSide;
+    private LinearLayout mWatchSideContent;
+    private boolean mSideColumn;
+    /** NEWTUBE(precise-seek): the seek bar pulled up. */
+    @Nullable
+    private PreciseSeek mPreciseSeek;
+    private boolean mPreciseHintShown;
+    @Nullable
+    private Disposable mStoryboardAction;
     private TextView mWatchTitle;
     private TextView mWatchMeta;
     private View mWatchMetaRow;
@@ -719,6 +729,8 @@ public class MobilePlaybackActivity extends MobileActivity
         mWatchRoot.addOnLayoutChangeListener(mWatchRootLayoutListener);
         mWatchScroll = findViewById(R.id.mobile_watch_scroll);
         mWatchContent = findViewById(R.id.mobile_watch_content);
+        mWatchSide = findViewById(R.id.mobile_watch_side);
+        mWatchSideContent = findViewById(R.id.mobile_watch_side_content);
         mWatchTitle = findViewById(R.id.mobile_watch_title);
         mWatchMeta = findViewById(R.id.mobile_watch_meta);
         mWatchMetaRow = findViewById(R.id.mobile_watch_meta_row);
@@ -767,6 +779,8 @@ public class MobilePlaybackActivity extends MobileActivity
         mContainer.setSwipeListener(this);
         // Only let a swipe begin over the video box, so the watch content scrolls freely.
         mContainer.setDragStartBoundView(mVideoArea);
+        // NEWTUBE(gestures): and, with the page at its top, by pulling the page itself down.
+        mContainer.setPullDownPage(mWatchScroll);
         mSwipeLevels = new SwipeLevels(this, getWindow(), mContainer, new SwipeLevels.Pill() {
             /**
              * Shown or fading in. Every move of the finger updates the level, and a fade restarted
@@ -969,6 +983,12 @@ public class MobilePlaybackActivity extends MobileActivity
                 cancelAutoHide();
                 updateScrubLabel(position);
                 setScrubChrome(true);
+                Video video = getVideo();
+                if (mTimeBar.isDraggedByTouch() && video != null && !video.isLive
+                        && PlayerGesturePrefs.takePreciseSeekHint(MobilePlaybackActivity.this)) {
+                    mPreciseHintShown = true;
+                    showTopPill(getString(R.string.mobile_player_precise_hint));
+                }
             }
 
             @Override
@@ -979,6 +999,10 @@ public class MobilePlaybackActivity extends MobileActivity
             @Override
             public void onScrubStop(TimeBar timeBar, long position, boolean canceled) {
                 mScrubbing = false;
+                if (mPreciseHintShown) {
+                    mPreciseHintShown = false;
+                    showTopPill(null);
+                }
                 setScrubChrome(false);
                 if (!canceled) {
                     setTextIfChanged(mPositionView, formatTime(position));
@@ -996,6 +1020,19 @@ public class MobilePlaybackActivity extends MobileActivity
         // Dragged back onto where playback was: letting go cancels (the bar snaps there with a click).
         mTimeBar.setCancelListener(armed ->
                 showTopPill(armed ? getString(R.string.mobile_player_release_to_cancel) : null));
+
+        mPreciseSeek = new PreciseSeek(this, mVideoArea, mPreciseSeekHost);
+        mTimeBar.setPullListener(new PlayerTimeBar.PullListener() {
+            @Override
+            public boolean onPullUp(long positionMs, long originMs) {
+                return openPreciseSeek(positionMs, originMs);
+            }
+
+            @Override
+            public void onPullMove(float dx) {
+                mPreciseSeek.dragBy(dx);
+            }
+        });
 
         // Start with the controls visible so the back button / title are immediately reachable on
         // open; the auto-hide timer takes them away once playback is actually running.
@@ -1079,8 +1116,11 @@ public class MobilePlaybackActivity extends MobileActivity
         }
 
         // Related-list paging: when the content is scrolled near the bottom, page the last row.
-        mWatchScroll.setOnScrollChangeListener((NestedScrollView.OnScrollChangeListener)
+        NestedScrollView.OnScrollChangeListener pageSuggestions =
                 (v, scrollX, scrollY, oldX, oldY) -> {
+                    if ((v == mWatchSide) != mSideColumn) {
+                        return; // the list is in the other column
+                    }
                     View child = v.getChildAt(0);
                     if (child == null) {
                         return;
@@ -1089,7 +1129,9 @@ public class MobilePlaybackActivity extends MobileActivity
                     if (distanceToBottom <= SUGGESTIONS_PAGE_THRESHOLD_PX) {
                         maybePageSuggestions();
                     }
-                });
+                };
+        mWatchScroll.setOnScrollChangeListener(pageSuggestions);
+        mWatchSide.setOnScrollChangeListener(pageSuggestions);
 
         // Reflect the initial (empty) button states.
         updateButtonVisual(R.id.action_thumbs_up, BUTTON_OFF);
@@ -1098,7 +1140,8 @@ public class MobilePlaybackActivity extends MobileActivity
     }
 
     /**
-     * Portrait: 16:9 video box pinned at the top, scrollable watch content filling the rest.
+     * Inline: 16:9 video box pinned at the top, scrollable watch content filling the rest (and on a
+     * large screen on its side, Up next in a column beside both: applySideColumn).
      * Landscape: hide the content and let the video fill the whole screen (PLAYER POLISH immersive).
      */
     private void applyWatchLayoutForOrientation(int orientation) {
@@ -1111,6 +1154,8 @@ public class MobilePlaybackActivity extends MobileActivity
         // Pinch-zoom is a fullscreen gesture (the portrait 16:9 box keeps its two-finger touches
         // for nothing - matching YouTube, which only zooms in fullscreen).
         mVideoArea.setPinchEnabled(orientation == Configuration.ORIENTATION_LANDSCAPE);
+        int sideWidth = orientation == Configuration.ORIENTATION_LANDSCAPE ? 0 : sideColumnWidth();
+        applySideColumn(sideWidth);
 
         if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
             lp.height = LinearLayout.LayoutParams.MATCH_PARENT;
@@ -1134,7 +1179,7 @@ public class MobilePlaybackActivity extends MobileActivity
             // for split-screen, inset and resize changes once the new window has been laid out.
             Configuration config = getResources().getConfiguration();
             int width = Math.round(config.screenWidthDp
-                    * getResources().getDisplayMetrics().density);
+                    * getResources().getDisplayMetrics().density) - sideWidth;
             if (width > 0) {
                 lp.height = inlineBoxHeight(width);
                 lp.weight = 0;
@@ -1151,6 +1196,81 @@ public class MobilePlaybackActivity extends MobileActivity
             // player look crowded, especially for two-line titles.
             if (mTitleView != null) {
                 mTitleView.setVisibility(View.GONE);
+            }
+        }
+    }
+
+    /**
+     * NEWTUBE(tablet-page): the width in px of the column beside the video, 0 where there is none. A
+     * large screen on its side gets one, like YouTube's: a third of the window, enough for a row
+     * of Up next and never so much that the video stops being the main thing.
+     */
+    private int sideColumnWidth() {
+        Configuration config = getResources().getConfiguration();
+        return Math.round(sideColumnWidthDp(isLargeScreen(), config.screenWidthDp, config.screenHeightDp)
+                * getApplicationContext().getResources().getConfiguration().densityDpi / 160f);
+    }
+
+    static float sideColumnWidthDp(boolean largeScreen, int windowWidthDp, int windowHeightDp) {
+        if (!largeScreen || windowWidthDp < SIDE_COLUMN_MIN_WINDOW_DP || windowWidthDp <= windowHeightDp) {
+            return 0f;
+        }
+        return Math.max(320f, Math.min(420f, windowWidthDp * 0.34f));
+    }
+
+    /** Material's "expanded" window: narrower, two columns would squeeze both. */
+    private static final int SIDE_COLUMN_MIN_WINDOW_DP = 840;
+
+    /**
+     * Shows the side column {@code width} px wide, or puts it away (0). The queue card and Up next
+     * are the same views in both places - moved, not copied, so everything that fills them stays
+     * as it is.
+     */
+    private void applySideColumn(int width) {
+        if (mWatchSide == null || mWatchRoot == null || !(mWatchContent instanceof ViewGroup)) {
+            return;
+        }
+        boolean side = width > 0;
+        if (side != mSideColumn) {
+            mSideColumn = side;
+            ViewGroup to = side ? mWatchSideContent : (ViewGroup) mWatchContent;
+            for (View view : new View[] {mQueueCard, mWatchRelatedLabel, mRelatedSkeleton, mWatchRelated}) {
+                if (view != null && view.getParent() != to) {
+                    if (view.getParent() instanceof ViewGroup) {
+                        ((ViewGroup) view.getParent()).removeView(view);
+                    }
+                    to.addView(view); // in order: they are the page's last children too
+                }
+            }
+            mWatchSide.scrollTo(0, 0);
+        }
+        mWatchSide.setVisibility(side ? View.VISIBLE : View.GONE);
+        if (side && mWatchSide.getLayoutParams().width != width) {
+            mWatchSide.getLayoutParams().width = width;
+            mWatchSide.requestLayout();
+        }
+        ViewGroup.MarginLayoutParams root = (ViewGroup.MarginLayoutParams) mWatchRoot.getLayoutParams();
+        if (root.getMarginEnd() != width) {
+            root.setMarginEnd(width);
+            mWatchRoot.setLayoutParams(root);
+        }
+    }
+
+    /** Fades what is written on the page (both columns), for the morphs. */
+    private void setPageContentAlpha(float alpha) {
+        if (mWatchContent != null) {
+            mWatchContent.setAlpha(alpha);
+        }
+        if (mWatchSideContent != null) {
+            mWatchSideContent.setAlpha(alpha);
+        }
+    }
+
+    /** Fades the page's own background (both columns), for the morphs. */
+    private void setPageBackgroundAlpha(float alpha) {
+        for (View page : new View[] {mWatchScroll, mWatchSide}) {
+            if (page != null && page.getBackground() != null) {
+                page.getBackground().mutate().setAlpha(Math.round(255f * alpha));
             }
         }
     }
@@ -1380,6 +1500,7 @@ public class MobilePlaybackActivity extends MobileActivity
     }
 
     private void destroyPlayerObjects() {
+        dismissPreciseSeek(false);
         if (mPlayer == null) {
             return;
         }
@@ -1592,9 +1713,7 @@ public class MobilePlaybackActivity extends MobileActivity
     }
 
     private void clearBackdropForMorphStart() {
-        if (mWatchScroll != null && mWatchScroll.getBackground() != null) {
-            mWatchScroll.getBackground().mutate().setAlpha(0);
-        }
+        setPageBackgroundAlpha(0f);
         setWindowBackdropAlpha(0f);
     }
 
@@ -1615,6 +1734,7 @@ public class MobilePlaybackActivity extends MobileActivity
         super.onStop();
 
         mIsStopped = true;
+        dismissPreciseSeek(false);
         MobileSheets.setPlayerShown(false, false); // onResume's bars pass sets it again
         applyKeepScreenOn(false); // a hidden window must not hold the screen; onStart re-applies
         stopProgressUpdates();
@@ -1901,10 +2021,20 @@ public class MobilePlaybackActivity extends MobileActivity
             return true;
         }
         int scrollY = mWatchScroll != null ? mWatchScroll.getScrollY() : 0;
+        // The colours are paired view by view with a fresh page, which has no side column yet.
+        int sideScrollY = mWatchSide != null ? mWatchSide.getScrollY() : 0;
+        applySideColumn(0);
         View fresh = getLayoutInflater().inflate(R.layout.activity_mobile_playback, new FrameLayout(this), false);
         View freshArea = fresh.findViewById(R.id.mobile_watch_area);
         List<RecyclerView> lists = new ArrayList<>();
         int skipped = freshArea != null ? ThemeRefresh.copyColors(liveArea, freshArea, lists) : 1;
+        View freshSide = fresh.findViewById(R.id.mobile_watch_side);
+        if (freshSide != null && mWatchSide != null) {
+            skipped += ThemeRefresh.copyColors(mWatchSide, freshSide, lists);
+        }
+        if (!isLandscape() && !mIsInPip && !mPipEnterPending) {
+            applySideColumn(sideColumnWidth());
+        }
         if (mCommentsPanel != null) {
             mCommentsPanel.onThemeChanged(); // before its rows are rebound
         }
@@ -1922,12 +2052,19 @@ public class MobilePlaybackActivity extends MobileActivity
         if (mWatchScroll != null && scrollY > 0) {
             mWatchScroll.post(() -> mWatchScroll.scrollTo(0, scrollY));
         }
+        if (mSideColumn && sideScrollY > 0) {
+            mWatchSide.post(() -> mWatchSide.scrollTo(0, sideScrollY));
+        }
         NetPath.log("theme player in-place lists=" + lists.size() + " skipped=" + skipped);
         return true;
     }
 
     private void handleBack() {
         if (mClosing) {
+            return;
+        }
+        if (isPreciseSeekOpen()) {
+            mPreciseSeek.cancel();
             return;
         }
         // NEWTUBE(motion): like YouTube - Back leaves fullscreen first, then minimizes.
@@ -1971,7 +2108,7 @@ public class MobilePlaybackActivity extends MobileActivity
 
     private boolean canMinimizeByBack() {
         return mPlayer != null && mContainer != null && mVideoArea != null && !mIsInPip && !mPipEnterPending
-                && !mScrubbing && mMorphAnimator == null && mMorphFraction == 0f
+                && !isPreciseSeekOpen() && !mScrubbing && mMorphAnimator == null && mMorphFraction == 0f
                 && layoutOrientation() == Configuration.ORIENTATION_PORTRAIT;
     }
 
@@ -2069,9 +2206,7 @@ public class MobilePlaybackActivity extends MobileActivity
 
     private void applyCloseProgress(float p, float drop) {
         float content = Math.max(0f, 1f - p * 3f);
-        if (mWatchContent != null) {
-            mWatchContent.setAlpha(content);
-        }
+        setPageContentAlpha(content);
         if (mControlsRoot != null && mControlsRoot.getVisibility() == View.VISIBLE) {
             mControlsRoot.setAlpha(content);
         }
@@ -2082,9 +2217,7 @@ public class MobilePlaybackActivity extends MobileActivity
             mCommentsPanel.setMorphAlpha(content);
         }
         float backdrop = 1f - p;
-        if (mWatchScroll != null && mWatchScroll.getBackground() != null) {
-            mWatchScroll.getBackground().mutate().setAlpha(Math.round(255f * backdrop));
-        }
+        setPageBackgroundAlpha(backdrop);
         setWindowBackdropAlpha(backdrop);
         mVideoArea.setTranslationY(drop * p);
         mVideoArea.setAlpha(1f - p);
@@ -2194,6 +2327,9 @@ public class MobilePlaybackActivity extends MobileActivity
         bleedScrim(mTopScrim, left, top, right, 0);
         bleedScrim(mBottomScrim, left, 0, right, bottom);
         applySeekBarLayout(left, top, right, bottom);
+        if (mPreciseSeek != null) {
+            mPreciseSeek.setInsets(left, top, right, bottom);
+        }
     }
 
     /**
@@ -2581,6 +2717,7 @@ public class MobilePlaybackActivity extends MobileActivity
 
     /** Video-only window: what PiP shows. Idempotent; onPictureInPictureModeChanged exit undoes it. */
     private void applyPipVideoOnlyLayout() {
+        dismissPreciseSeek(true);
         cancelAutoHide();
         hideControls();
         // NEWTUBE(hold-speed): a hold does not follow the video into PiP (no touch ends it there).
@@ -2615,6 +2752,7 @@ public class MobilePlaybackActivity extends MobileActivity
         if (mWatchScroll != null) {
             mWatchScroll.setVisibility(View.GONE);
         }
+        applySideColumn(0);
         if (mCommentsPanel != null) {
             mCommentsPanel.setSuspended(true);
         }
@@ -3639,6 +3777,79 @@ public class MobilePlaybackActivity extends MobileActivity
         }
     }
 
+    // ---------------------------------------------------------------------------------
+    // NEWTUBE(precise-seek)
+    // ---------------------------------------------------------------------------------
+
+    private boolean isPreciseSeekOpen() {
+        return mPreciseSeek != null && mPreciseSeek.isOpen();
+    }
+
+    private void dismissPreciseSeek(boolean resume) {
+        RxHelper.disposeActions(mStoryboardAction);
+        if (mPreciseSeek != null) {
+            mPreciseSeek.dismiss(resume);
+        }
+    }
+
+    /** Not for a live stream (its window moves on under the finger) nor while the TV plays. */
+    private boolean openPreciseSeek(long positionMs, long originMs) {
+        Video video = getVideo();
+        if (mPreciseSeek == null || mIsInPip || mPipEnterPending || isCastOverlayShown()
+                || video == null || video.isLive) {
+            return false;
+        }
+        endUserSeekBurst();
+        if (!mPreciseSeek.open(positionMs, originMs, getDurationMs())) {
+            return false;
+        }
+        PlayerGesturePrefs.onPreciseSeekUsed(this);
+        Haptics.click(mTimeBar);
+        applyControlsInsets();
+        // After this touch's bookkeeping: the bar is about to report its own drag as cancelled,
+        // which brings the controls back.
+        mContainer.post(() -> {
+            if (isPreciseSeekOpen()) {
+                hideControls();
+            }
+        });
+        // The pictures come with nearly every /player answer; this one is still in the cache, so no
+        // request. Where they are missing the strip stays a ruler (setSkipStoryboardEnrichment).
+        RxHelper.disposeActions(mStoryboardAction);
+        String videoId = video.videoId;
+        mStoryboardAction = YouTubeServiceManager.instance().getMediaItemService().getStoryboardObserve(videoId)
+                .subscribe(storyboard -> {
+                    if (isPreciseSeekOpen() && Helpers.equals(videoId, mWatchVideoId)) {
+                        mPreciseSeek.setStoryboard(storyboard);
+                    }
+                }, error -> NetPath.log("precise-seek no-storyboard video=" + videoId));
+        return true;
+    }
+
+    private final PreciseSeek.Host mPreciseSeekHost = new PreciseSeek.Host() {
+        @Nullable
+        @Override
+        public ExoPlayer player() {
+            return mPlayer;
+        }
+
+        @Override
+        public String formatTime(long timeMs) {
+            return MobilePlaybackActivity.this.formatTime(timeMs);
+        }
+
+        @Override
+        public void onPreciseSeekDone(long positionMs, boolean play) {
+            RxHelper.disposeActions(mStoryboardAction);
+            if (mExoPlayerController != null) {
+                mExoPlayerController.setPlayWhenReady(play);
+            }
+            mTimeBar.setPosition(positionMs);
+            updateChapterButton(positionMs);
+            showControlsInternal(true);
+        }
+    };
+
     private void cancelAutoHide() {
         Utils.removeCallbacks(mHideControlsRunnable);
     }
@@ -3700,6 +3911,16 @@ public class MobilePlaybackActivity extends MobileActivity
         int windowOrientation = getResources().getConfiguration().orientation;
         boolean toLandscape =
                 layoutOrientation() != Configuration.ORIENTATION_LANDSCAPE;
+        if (isLargeScreen()) {
+            if (mContainer != null) {
+                mContainer.removeCallbacks(mRotationFallback);
+            }
+            releaseFullscreenRequest();
+            mLargeScreenFullscreen = toLandscape;
+            onLayoutChosen();
+            armAutoHide();
+            return;
+        }
         int target = toLandscape
                 ? Configuration.ORIENTATION_LANDSCAPE : Configuration.ORIENTATION_PORTRAIT;
         if (mContainer != null) {
@@ -3858,7 +4079,32 @@ public class MobilePlaybackActivity extends MobileActivity
         return layoutOrientation(getResources().getConfiguration().orientation);
     }
 
+    /**
+     * NEWTUBE(tablet-page): on a large screen the page has room beside or under the video whichever
+     * way the screen is held, so fullscreen has nothing to do with the orientation there: a video
+     * opens inline, and only the button or a swipe enters and leaves fullscreen, as in YouTube. A
+     * rotation keeps whichever it was. (It used to follow the window, so on a tablet on its side
+     * every video opened in fullscreen.)
+     */
+    private boolean mLargeScreenFullscreen;
+    private boolean mLargeScreen;
+
+    /** Remembered through a PiP stint, whose tiny window says nothing about the screen. */
+    private boolean isLargeScreen() {
+        if (!mIsInPip && !mPipEnterPending && !mPipLayoutHold && !isInPipModeNow()) {
+            mLargeScreen = getApplicationContext().getResources().getConfiguration()
+                    .smallestScreenWidthDp >= 600;
+        }
+        return mLargeScreen;
+    }
+
     private int layoutOrientation(int windowOrientation) {
+        if (isLargeScreen()) {
+            mLayoutOverride = Configuration.ORIENTATION_UNDEFINED; // a fold opened: its own rule from here
+            mLayoutOverrideBase = Configuration.ORIENTATION_UNDEFINED;
+            return mLargeScreenFullscreen
+                    ? Configuration.ORIENTATION_LANDSCAPE : Configuration.ORIENTATION_PORTRAIT;
+        }
         if (mLayoutOverride != Configuration.ORIENTATION_UNDEFINED) {
             // A PiP stint (entering, pinned, and until the expanded player resumes) reports the
             // PiP window's shape, not a rotation: keep the override through it, so a portrait
@@ -3885,6 +4131,11 @@ public class MobilePlaybackActivity extends MobileActivity
         mLayoutOverride = orientation;
         mLayoutOverrideBase = orientation == Configuration.ORIENTATION_UNDEFINED
                 ? Configuration.ORIENTATION_UNDEFINED : window;
+        onLayoutChosen();
+    }
+
+    /** The layout changed in place, without a rotation: lay the player out for it. */
+    private void onLayoutChosen() {
         if (mIsInPip || mPipEnterPending) {
             return;
         }
@@ -3911,8 +4162,7 @@ public class MobilePlaybackActivity extends MobileActivity
         if (Build.VERSION.SDK_INT >= 24 && isInMultiWindowMode()) {
             return true;
         }
-        return getApplicationContext().getResources().getConfiguration()
-                .smallestScreenWidthDp >= 600;
+        return isLargeScreen();
     }
 
     /**
@@ -4700,7 +4950,9 @@ public class MobilePlaybackActivity extends MobileActivity
         private void handleUiStateChange(boolean playWhenReady, int playbackState) {
             switch (playbackState) {
                 case Player.STATE_BUFFERING:
-                    showProgressBar(true);
+                    if (!isPreciseSeekOpen()) { // every look at a frame is a short buffering
+                        showProgressBar(true);
+                    }
                     break;
                 case Player.STATE_READY:
                     showProgressBar(false);
@@ -4743,7 +4995,7 @@ public class MobilePlaybackActivity extends MobileActivity
                     // Surface the replay affordance - but NOT while in PiP: full-size controls would
                     // appear inside the tiny PiP window and onAutoHideTick would keep re-arming them
                     // (mIsEnded stays true), so they'd never hide. In PiP the RemoteAction handles it.
-                    if (!mIsInPip) {
+                    if (!mIsInPip && !isPreciseSeekOpen()) {
                         showControlsInternal(true);
                     }
                     break;
@@ -5316,7 +5568,8 @@ public class MobilePlaybackActivity extends MobileActivity
 
     // ---------------------------------------------------------------------------------
     // NEWTUBE(gestures): the player's swipes (PlayerContainerLayout.SwipeListener, issue #12).
-    // Portrait: down minimizes, up goes fullscreen. Fullscreen: down comes back out, and up/down on
+    // Portrait: down minimizes, up goes fullscreen, and so does pulling the page under the video
+    // down from its top. Fullscreen: down comes back out, and up/down on
     // the left or right 3/8 sets the brightness or the volume. Sideways anywhere seeks, like a
     // drag on the seek bar. Nothing starts while the finger holds 2x, a seek bar drag or a morph
     // is under way, or the player is in PiP.
@@ -5328,6 +5581,8 @@ public class MobilePlaybackActivity extends MobileActivity
     private static final int SWIPE_BRIGHTNESS = 4;
     private static final int SWIPE_VOLUME = 5;
     private static final int SWIPE_SEEK = 6;
+    /** The page under the video, at its top, pulled down: fullscreen, like YouTube's. */
+    private static final int SWIPE_PULL_TO_FULLSCREEN = 7;
     /**
      * Fullscreen: this share of the screen on the left (brightness) and the right (volume) - the
      * zones of ReVanced's swipe controls, which most people who swipe on YouTube learned them from.
@@ -5351,16 +5606,27 @@ public class MobilePlaybackActivity extends MobileActivity
     private float mSwipeStartDy;
     @Nullable
     private MagneticDrag mFullscreenMagnet;
-    /** SWIPE_ENTER_FULLSCREEN / SWIPE_EXIT_FULLSCREEN while one is under the finger or settling. */
+    /** The fullscreen swipe (SWIPE_ENTER_, _EXIT_, _PULL_TO_FULLSCREEN) under the finger or settling. */
     private int mFullscreenSwipe;
     @Nullable
     private ValueAnimator mFullscreenSettle;
 
+    private boolean canStartSwipe() {
+        return !mClosing && !mIsInPip && !mPipEnterPending && !mScrubbing && !mBackPreview
+                && !isPreciseSeekOpen()
+                && mFullscreenSwipe == 0 && mVideoArea != null
+                && (mExoPlayerController == null || !mExoPlayerController.isHoldSpeedOn());
+    }
+
+    @Override
+    public int onPagePullStart(float dx, float dy) {
+        return canStartSwipe() && !isLandscape()
+                ? beginFullscreenSwipe(SWIPE_PULL_TO_FULLSCREEN) : PlayerContainerLayout.SWIPE_NONE;
+    }
+
     @Override
     public int onSwipeStart(int direction, float downRawX, float downRawY, float dx, float dy) {
-        if (mClosing || mIsInPip || mPipEnterPending || mScrubbing || mBackPreview
-                || mFullscreenSwipe != 0 || mVideoArea == null
-                || (mExoPlayerController != null && mExoPlayerController.isHoldSpeedOn())) {
+        if (!canStartSwipe()) {
             return PlayerContainerLayout.SWIPE_NONE;
         }
         mSwipeDownRawX = downRawX;
@@ -5394,6 +5660,7 @@ public class MobilePlaybackActivity extends MobileActivity
                 break;
             case SWIPE_ENTER_FULLSCREEN:
             case SWIPE_EXIT_FULLSCREEN:
+            case SWIPE_PULL_TO_FULLSCREEN:
                 if (mFullscreenSwipe == swipe) { // else a configuration change ended it under the finger
                     fullscreenMagnet().move(Math.max(0f, swipe == SWIPE_ENTER_FULLSCREEN ? -dy : dy));
                 }
@@ -5418,6 +5685,7 @@ public class MobilePlaybackActivity extends MobileActivity
                 break;
             case SWIPE_ENTER_FULLSCREEN:
             case SWIPE_EXIT_FULLSCREEN:
+            case SWIPE_PULL_TO_FULLSCREEN:
                 if (mFullscreenSwipe == swipe) {
                     boolean up = swipe == SWIPE_ENTER_FULLSCREEN;
                     fullscreenMagnet().move(Math.max(0f, up ? -dy : dy));
@@ -5446,6 +5714,7 @@ public class MobilePlaybackActivity extends MobileActivity
                 break;
             case SWIPE_ENTER_FULLSCREEN:
             case SWIPE_EXIT_FULLSCREEN:
+            case SWIPE_PULL_TO_FULLSCREEN:
                 if (mFullscreenSwipe == swipe) {
                     fullscreenMagnet().finish();
                     settleFullscreenPull();
@@ -5552,6 +5821,19 @@ public class MobilePlaybackActivity extends MobileActivity
             }
             return;
         }
+        if (mFullscreenSwipe == SWIPE_PULL_TO_FULLSCREEN) {
+            // The video grows down after the finger and the page makes room for it.
+            View page = findViewById(R.id.mobile_watch_area);
+            if (page != null) {
+                page.setTranslationY(pulled);
+            }
+            float grown = 1f + pulled / Math.max(1, mVideoArea.getHeight());
+            mVideoArea.setPivotX(mVideoArea.getWidth() / 2f);
+            mVideoArea.setPivotY(0f);
+            mVideoArea.setScaleX(grown);
+            mVideoArea.setScaleY(grown);
+            return;
+        }
         float shrink = Math.min(1f, pulled / (FULLSCREEN_PULL_SCALE_DP * getResources().getDisplayMetrics().density));
         float scale = 1f - (1f - FULLSCREEN_PULL_SCALE) * shrink;
         mVideoArea.setPivotX(mVideoArea.getWidth() / 2f);
@@ -5570,7 +5852,10 @@ public class MobilePlaybackActivity extends MobileActivity
         if (detached) {
             go = velocity >= -1200f; // past the click it goes, unless flicked back
         } else {
-            go = velocity > FULLSCREEN_FLICK_DP * getResources().getDisplayMetrics().density;
+            // Not on the page: flicking down there is how one gets back to its top, and the flick
+            // after the last one must not throw the video into fullscreen.
+            go = mFullscreenSwipe != SWIPE_PULL_TO_FULLSCREEN
+                    && velocity > FULLSCREEN_FLICK_DP * getResources().getDisplayMetrics().density;
             if (go) {
                 Haptics.threshold(mContainer, true);
             }
@@ -5582,7 +5867,8 @@ public class MobilePlaybackActivity extends MobileActivity
         // The pull stays as it is through the rotation (its snapshot is the first frame), and the
         // new orientation's layout puts the video back at rest (onFullscreenSwipeConfigured).
         if (BuildConfig.DEBUG) {
-            NetPath.log("gesture fullscreen " + (mFullscreenSwipe == SWIPE_ENTER_FULLSCREEN ? "enter" : "exit")
+            NetPath.log("gesture fullscreen " + (mFullscreenSwipe == SWIPE_EXIT_FULLSCREEN ? "exit"
+                    : mFullscreenSwipe == SWIPE_ENTER_FULLSCREEN ? "enter" : "pull")
                     + " detached=" + detached);
         }
         boolean landscapeNow = isLandscape();
@@ -5850,14 +6136,9 @@ public class MobilePlaybackActivity extends MobileActivity
         // background more slowly. This reads as a black sheet becoming transparent while the live
         // video remains fully opaque above it.
         float contentAlpha = Math.max(0f, 1f - f * 5f);
-        if (mWatchContent != null) {
-            mWatchContent.setAlpha(contentAlpha);
-        }
+        setPageContentAlpha(contentAlpha);
         float backdrop = morphBackdropAlpha(settled, mMorphOverOwnBackdrop); // NEWTUBE(no-host-minimize)
-        if (mWatchScroll != null && mWatchScroll.getBackground() != null) {
-            int backdropAlpha = Math.round(255f * backdrop);
-            mWatchScroll.getBackground().mutate().setAlpha(backdropAlpha);
-        }
+        setPageBackgroundAlpha(backdrop);
         setWindowBackdropAlpha(backdrop);
         if (mControlsRoot != null && mControlsRoot.getVisibility() == View.VISIBLE) {
             mControlsRoot.setAlpha(contentAlpha);
@@ -5944,12 +6225,8 @@ public class MobilePlaybackActivity extends MobileActivity
         mVideoArea.setTranslationY(0f);
         mVideoArea.setTranslationZ(0f);
         restoreVideoAreaOutline();
-        if (mWatchContent != null) {
-            mWatchContent.setAlpha(1f);
-        }
-        if (mWatchScroll != null && mWatchScroll.getBackground() != null) {
-            mWatchScroll.getBackground().mutate().setAlpha(255);
-        }
+        setPageContentAlpha(1f);
+        setPageBackgroundAlpha(1f);
         setWindowBackdropAlpha(1f);
         if (mControlsRoot != null) {
             mControlsRoot.setAlpha(mControlsVisible ? 1f : 0f);
@@ -7810,6 +8087,9 @@ public class MobilePlaybackActivity extends MobileActivity
             if (mWatchScroll != null) {
                 mWatchScroll.scrollTo(0, 0);
             }
+            if (mWatchSide != null) {
+                mWatchSide.scrollTo(0, 0);
+            }
         }
 
         // Never blank a previously shown title on a SAME-video rebind: error-reloads re-enter with
@@ -9020,6 +9300,7 @@ public class MobilePlaybackActivity extends MobileActivity
             mVideoShapePending = true; // NEWTUBE(issue #69): known again at its first frame
             showPlaybackNotice(null);
             cancelHoldSpeed();
+            dismissPreciseSeek(true);
             // NEWTUBE(gestures): a drag held across an autoplay would have seeked the new video to
             // the old one's spot (the bar's and a swipe's alike): it ends here, seeking nothing.
             if (mTimeBar != null) {

@@ -147,7 +147,7 @@ final class PlayerPages {
                 context.getString(R.string.mobile_settings_resume_live_summary),
                 tweaks::isRememberPositionOfLiveVideosEnabled, tweaks::setRememberPositionOfLiveVideosEnabled));
 
-        // NEWTUBE(gestures): the optional player swipes (#12), on by default (PlayerGesturePrefs);
+        // NEWTUBE(gestures): the optional player swipes (#12; defaults in PlayerGesturePrefs);
         // the fullscreen and minimize swipes are always on.
         rows.add(SettingsRow.header(context.getString(R.string.mobile_settings_gestures)));
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_gesture_levels),

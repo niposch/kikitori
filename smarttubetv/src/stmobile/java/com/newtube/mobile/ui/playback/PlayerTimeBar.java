@@ -68,6 +68,19 @@ public class PlayerTimeBar extends View implements TimeBar {
         void onReleaseToCancel(boolean armed);
     }
 
+    /** NEWTUBE(precise-seek): a touch on the bar pulled up off it. */
+    public interface PullListener {
+        /**
+         * The finger left the bar upward with the dot at {@code positionMs} ({@code originMs}: where
+         * playback was). True to take the touch over: the bar's own drag ends seeking nothing, and
+         * the finger's sideways moves come to {@link #onPullMove} until it lifts.
+         */
+        boolean onPullUp(long positionMs, long originMs);
+
+        /** {@code dx}: px since the last call. */
+        void onPullMove(float dx);
+    }
+
     static final int PLAYED_COLOR = 0xFFFFC43D; // IMMERSION: was YouTube's red, 0xFFFF0033
     static final int PLAYED_TAIL_COLOR = 0xFFFFD978; // IMMERSION: was 0xFFFF2791
     static final int BUFFERED_COLOR = 0x80FFFFFF;
@@ -104,6 +117,11 @@ public class PlayerTimeBar extends View implements TimeBar {
      * edge instead (YouTube reaches it 13 dp in).
      */
     private static final float EDGE_REACH_DP = 16f;
+    /**
+     * A finger this far above where it landed is pulling up, not dragging along: well past what a
+     * thumb's arc across the screen strays, and out of the touch band ({@link #TOUCH_ABOVE_DP}).
+     */
+    private static final float PULL_UP_DP = 48f;
     /** A SponsorBlock range narrower than this still shows. */
     private static final float MIN_SEGMENT_DP = 2f;
     /**
@@ -137,6 +155,8 @@ public class PlayerTimeBar extends View implements TimeBar {
 
     @Nullable
     private CancelListener mCancelListener;
+    @Nullable
+    private PullListener mPullListener;
 
     private long mDuration = C.TIME_UNSET;
     private long mPosition;
@@ -189,6 +209,10 @@ public class PlayerTimeBar extends View implements TimeBar {
     /** The finger the touch follows: a second finger neither takes over nor makes the drag jump. */
     private int mActivePointerId = MotionEvent.INVALID_POINTER_ID;
     private float mDownX;
+    private float mDownY;
+    /** The pull listener took this touch over; its finger was last at mPullX. */
+    private boolean mPulledUp;
+    private float mPullX;
     /** The drag's anchor: the finger's x where the dot is at the origin's track x... */
     private float mAnchorX;
     private float mAnchorTrackX;
@@ -225,6 +249,10 @@ public class PlayerTimeBar extends View implements TimeBar {
 
     public void setCancelListener(@Nullable CancelListener listener) {
         mCancelListener = listener;
+    }
+
+    public void setPullListener(@Nullable PullListener listener) {
+        mPullListener = listener;
     }
 
     /** Portrait: the track lies on the view's bottom edge (the video's). Fullscreen: centered. */
@@ -313,6 +341,11 @@ public class PlayerTimeBar extends View implements TimeBar {
     /** A finger is on the bar: dragging, or down and not moved a slop yet (the controls should stay). */
     public boolean isHeld() {
         return mTouchPending || mDragByTouch;
+    }
+
+    /** The scrub is a finger's drag on the bar itself, not a swipe on the video or a key. */
+    public boolean isDraggedByTouch() {
+        return mDragByTouch;
     }
 
     /** Chapter starts in ms (the first chapter's 0 is implied); null/empty = no chapters. */
@@ -608,6 +641,11 @@ public class PlayerTimeBar extends View implements TimeBar {
         }
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
+            mPulledUp = false;
+        } else if (mPulledUp) {
+            return handlePulledTouch(event, action);
+        }
+        if (action == MotionEvent.ACTION_DOWN) {
             mActivePointerId = event.getPointerId(0);
         } else if (action == MotionEvent.ACTION_POINTER_DOWN) {
             return mTouchPending || mDragByTouch;
@@ -636,8 +674,13 @@ public class PlayerTimeBar extends View implements TimeBar {
                 }
                 mTouchPending = true;
                 mDownX = x;
+                mDownY = event.getY();
                 return true;
             case MotionEvent.ACTION_MOVE:
+                if (mPullListener != null && (mTouchPending || mDragByTouch)
+                        && mDownY - event.getY(index) > touchDp(PULL_UP_DP) && pullUp(x)) {
+                    return true;
+                }
                 if (mTouchPending && Math.abs(x - mDownX) > touchDp(DRAG_SLOP_DP)) {
                     mTouchPending = false;
                     startDrag(x);
@@ -667,6 +710,42 @@ public class PlayerTimeBar extends View implements TimeBar {
                 break;
         }
         return false;
+    }
+
+    /** Hands the touch over to the pull listener, if it wants it. */
+    private boolean pullUp(float x) {
+        long position = mDragByTouch ? mScrubPosition : mPosition;
+        long origin = mDragByTouch ? mScrubOrigin : mPosition;
+        if (!mPullListener.onPullUp(position, origin)) {
+            return false;
+        }
+        endTouch(true);
+        mPulledUp = true;
+        mPullX = x;
+        ViewParent parent = getParent();
+        if (parent != null) {
+            parent.requestDisallowInterceptTouchEvent(true); // the touch goes on: still no swipe of the video's
+        }
+        return true;
+    }
+
+    private boolean handlePulledTouch(MotionEvent event, int action) {
+        int index = event.findPointerIndex(mActivePointerId);
+        if (action == MotionEvent.ACTION_MOVE && index >= 0 && mPullListener != null) {
+            float x = event.getX(index);
+            mPullListener.onPullMove(x - mPullX);
+            mPullX = x;
+        } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            mPulledUp = false;
+            ViewParent parent = getParent();
+            if (parent != null) {
+                parent.requestDisallowInterceptTouchEvent(false);
+            }
+        } else if (action == MotionEvent.ACTION_POINTER_UP
+                && event.getPointerId(event.getActionIndex()) == mActivePointerId) {
+            mActivePointerId = MotionEvent.INVALID_POINTER_ID; // the others move nothing
+        }
+        return true;
     }
 
     /** Ends a touch or a drag without seeking (a tap, a taken touch, a hidden bar). */
@@ -703,8 +782,8 @@ public class PlayerTimeBar extends View implements TimeBar {
         float rightStop = getRootView().getWidth() - mLocation[0] - reach;
         mGainLeft = Math.max(1f, (mAnchorTrackX - left) / Math.max(1f, mAnchorX - leftStop));
         mGainRight = Math.max(1f, (right - mAnchorTrackX) / Math.max(1f, rightStop - mAnchorX));
-        beginScrub(mPosition);
         mDragByTouch = true;
+        beginScrub(mPosition);
     }
 
     /** A drag or an arrow key starts a scrub from where playback is. */
