@@ -90,3 +90,19 @@ same 30% cap. The commit is `toggleFullscreen()`, the button's own, and the pull
   ~3 min; across a portrait screen ~10 min. VLC's shape, so a short swipe nudges and a long one
   crosses a film, the same on any length of video. A drag on the bar stays the coarse,
   direct one.
+
+## Precise seeking
+
+- YouTube: drag the seek bar's dot up and a strip of pictures appears; dragging the strip finds
+  the spot, Play or a tap above the strip plays from it, the cross goes back to the start.
+- Here (`PreciseSeek`, `PreciseSeekStrip`): 48 dp up from where the finger landed on the bar
+  (`PlayerTimeBar.PullListener`). The bar's own drag ends without seeking, playback pauses, and
+  the same finger goes on through the video at the strip's scale, 24 dp to the second, so a frame
+  of a 30 fps video is about 2 px on a phone. Lifted, the strip stays; dragged directly it goes
+  with the finger, with a fling.
+- The frame on the screen is the player's own, by exact seeks, one at a time: the next is asked
+  for when the last one has shown (or after 2 s on a slow link).
+- The pictures are the video's storyboard (`StoryboardFrames`). The app clients' /player answers
+  carry it and the answer is still cached, so opening the mode costs no /player request, only the
+  sheets it draws. Without one the strip is a ruler of seconds.
+- Not on live streams, while casting, or in PiP. The first three drags of the bar say it exists.

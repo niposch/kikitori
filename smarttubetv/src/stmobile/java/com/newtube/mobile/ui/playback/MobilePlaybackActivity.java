@@ -257,6 +257,12 @@ public class MobilePlaybackActivity extends MobileActivity
     private NestedScrollView mWatchSide;
     private LinearLayout mWatchSideContent;
     private boolean mSideColumn;
+    /** NEWTUBE(precise-seek): the seek bar pulled up. */
+    @Nullable
+    private PreciseSeek mPreciseSeek;
+    private boolean mPreciseHintShown;
+    @Nullable
+    private Disposable mStoryboardAction;
     private TextView mWatchTitle;
     private TextView mWatchMeta;
     private View mWatchMetaRow;
@@ -977,6 +983,12 @@ public class MobilePlaybackActivity extends MobileActivity
                 cancelAutoHide();
                 updateScrubLabel(position);
                 setScrubChrome(true);
+                Video video = getVideo();
+                if (mTimeBar.isDraggedByTouch() && video != null && !video.isLive
+                        && PlayerGesturePrefs.takePreciseSeekHint(MobilePlaybackActivity.this)) {
+                    mPreciseHintShown = true;
+                    showTopPill(getString(R.string.mobile_player_precise_hint));
+                }
             }
 
             @Override
@@ -987,6 +999,10 @@ public class MobilePlaybackActivity extends MobileActivity
             @Override
             public void onScrubStop(TimeBar timeBar, long position, boolean canceled) {
                 mScrubbing = false;
+                if (mPreciseHintShown) {
+                    mPreciseHintShown = false;
+                    showTopPill(null);
+                }
                 setScrubChrome(false);
                 if (!canceled) {
                     setTextIfChanged(mPositionView, formatTime(position));
@@ -1004,6 +1020,19 @@ public class MobilePlaybackActivity extends MobileActivity
         // Dragged back onto where playback was: letting go cancels (the bar snaps there with a click).
         mTimeBar.setCancelListener(armed ->
                 showTopPill(armed ? getString(R.string.mobile_player_release_to_cancel) : null));
+
+        mPreciseSeek = new PreciseSeek(this, mVideoArea, mPreciseSeekHost);
+        mTimeBar.setPullListener(new PlayerTimeBar.PullListener() {
+            @Override
+            public boolean onPullUp(long positionMs, long originMs) {
+                return openPreciseSeek(positionMs, originMs);
+            }
+
+            @Override
+            public void onPullMove(float dx) {
+                mPreciseSeek.dragBy(dx);
+            }
+        });
 
         // Start with the controls visible so the back button / title are immediately reachable on
         // open; the auto-hide timer takes them away once playback is actually running.
@@ -1467,6 +1496,7 @@ public class MobilePlaybackActivity extends MobileActivity
     }
 
     private void destroyPlayerObjects() {
+        dismissPreciseSeek(false);
         if (mPlayer == null) {
             return;
         }
@@ -1699,6 +1729,7 @@ public class MobilePlaybackActivity extends MobileActivity
         super.onStop();
 
         mIsStopped = true;
+        dismissPreciseSeek(false);
         MobileSheets.setPlayerShown(false, false); // onResume's bars pass sets it again
         applyKeepScreenOn(false); // a hidden window must not hold the screen; onStart re-applies
         stopProgressUpdates();
@@ -2026,6 +2057,10 @@ public class MobilePlaybackActivity extends MobileActivity
         if (mClosing) {
             return;
         }
+        if (isPreciseSeekOpen()) {
+            mPreciseSeek.cancel();
+            return;
+        }
         // NEWTUBE(motion): like YouTube - Back leaves fullscreen first, then minimizes.
         if (!mIsInPip && !mPipEnterPending
                 && layoutOrientation() == Configuration.ORIENTATION_LANDSCAPE) {
@@ -2067,7 +2102,7 @@ public class MobilePlaybackActivity extends MobileActivity
 
     private boolean canMinimizeByBack() {
         return mPlayer != null && mContainer != null && mVideoArea != null && !mIsInPip && !mPipEnterPending
-                && !mScrubbing && mMorphAnimator == null && mMorphFraction == 0f
+                && !isPreciseSeekOpen() && !mScrubbing && mMorphAnimator == null && mMorphFraction == 0f
                 && layoutOrientation() == Configuration.ORIENTATION_PORTRAIT;
     }
 
@@ -2286,6 +2321,9 @@ public class MobilePlaybackActivity extends MobileActivity
         bleedScrim(mTopScrim, left, top, right, 0);
         bleedScrim(mBottomScrim, left, 0, right, bottom);
         applySeekBarLayout(left, top, right, bottom);
+        if (mPreciseSeek != null) {
+            mPreciseSeek.setInsets(left, top, right, bottom);
+        }
     }
 
     /**
@@ -2673,6 +2711,7 @@ public class MobilePlaybackActivity extends MobileActivity
 
     /** Video-only window: what PiP shows. Idempotent; onPictureInPictureModeChanged exit undoes it. */
     private void applyPipVideoOnlyLayout() {
+        dismissPreciseSeek(true);
         cancelAutoHide();
         hideControls();
         // NEWTUBE(hold-speed): a hold does not follow the video into PiP (no touch ends it there).
@@ -3731,6 +3770,79 @@ public class MobilePlaybackActivity extends MobileActivity
             mPlayer.setSeekParameters(MOBILE_SEEK_PARAMETERS);
         }
     }
+
+    // ---------------------------------------------------------------------------------
+    // NEWTUBE(precise-seek)
+    // ---------------------------------------------------------------------------------
+
+    private boolean isPreciseSeekOpen() {
+        return mPreciseSeek != null && mPreciseSeek.isOpen();
+    }
+
+    private void dismissPreciseSeek(boolean resume) {
+        RxHelper.disposeActions(mStoryboardAction);
+        if (mPreciseSeek != null) {
+            mPreciseSeek.dismiss(resume);
+        }
+    }
+
+    /** Not for a live stream (its window moves on under the finger) nor while the TV plays. */
+    private boolean openPreciseSeek(long positionMs, long originMs) {
+        Video video = getVideo();
+        if (mPreciseSeek == null || mIsInPip || mPipEnterPending || isCastOverlayShown()
+                || video == null || video.isLive) {
+            return false;
+        }
+        endUserSeekBurst();
+        if (!mPreciseSeek.open(positionMs, originMs, getDurationMs())) {
+            return false;
+        }
+        PlayerGesturePrefs.onPreciseSeekUsed(this);
+        Haptics.click(mTimeBar);
+        applyControlsInsets();
+        // After this touch's bookkeeping: the bar is about to report its own drag as cancelled,
+        // which brings the controls back.
+        mContainer.post(() -> {
+            if (isPreciseSeekOpen()) {
+                hideControls();
+            }
+        });
+        // The pictures come with nearly every /player answer; this one is still in the cache, so no
+        // request. Where they are missing the strip stays a ruler (setSkipStoryboardEnrichment).
+        RxHelper.disposeActions(mStoryboardAction);
+        String videoId = video.videoId;
+        mStoryboardAction = YouTubeServiceManager.instance().getMediaItemService().getStoryboardObserve(videoId)
+                .subscribe(storyboard -> {
+                    if (isPreciseSeekOpen() && Helpers.equals(videoId, mWatchVideoId)) {
+                        mPreciseSeek.setStoryboard(storyboard);
+                    }
+                }, error -> NetPath.log("precise-seek no-storyboard video=" + videoId));
+        return true;
+    }
+
+    private final PreciseSeek.Host mPreciseSeekHost = new PreciseSeek.Host() {
+        @Nullable
+        @Override
+        public ExoPlayer player() {
+            return mPlayer;
+        }
+
+        @Override
+        public String formatTime(long timeMs) {
+            return MobilePlaybackActivity.this.formatTime(timeMs);
+        }
+
+        @Override
+        public void onPreciseSeekDone(long positionMs, boolean play) {
+            RxHelper.disposeActions(mStoryboardAction);
+            if (mExoPlayerController != null) {
+                mExoPlayerController.setPlayWhenReady(play);
+            }
+            mTimeBar.setPosition(positionMs);
+            updateChapterButton(positionMs);
+            showControlsInternal(true);
+        }
+    };
 
     private void cancelAutoHide() {
         Utils.removeCallbacks(mHideControlsRunnable);
@@ -4832,7 +4944,9 @@ public class MobilePlaybackActivity extends MobileActivity
         private void handleUiStateChange(boolean playWhenReady, int playbackState) {
             switch (playbackState) {
                 case Player.STATE_BUFFERING:
-                    showProgressBar(true);
+                    if (!isPreciseSeekOpen()) { // every look at a frame is a short buffering
+                        showProgressBar(true);
+                    }
                     break;
                 case Player.STATE_READY:
                     showProgressBar(false);
@@ -4875,7 +4989,7 @@ public class MobilePlaybackActivity extends MobileActivity
                     // Surface the replay affordance - but NOT while in PiP: full-size controls would
                     // appear inside the tiny PiP window and onAutoHideTick would keep re-arming them
                     // (mIsEnded stays true), so they'd never hide. In PiP the RemoteAction handles it.
-                    if (!mIsInPip) {
+                    if (!mIsInPip && !isPreciseSeekOpen()) {
                         showControlsInternal(true);
                     }
                     break;
@@ -5493,6 +5607,7 @@ public class MobilePlaybackActivity extends MobileActivity
 
     private boolean canStartSwipe() {
         return !mClosing && !mIsInPip && !mPipEnterPending && !mScrubbing && !mBackPreview
+                && !isPreciseSeekOpen()
                 && mFullscreenSwipe == 0 && mVideoArea != null
                 && (mExoPlayerController == null || !mExoPlayerController.isHoldSpeedOn());
     }
@@ -9179,6 +9294,7 @@ public class MobilePlaybackActivity extends MobileActivity
             mVideoShapePending = true; // NEWTUBE(issue #69): known again at its first frame
             showPlaybackNotice(null);
             cancelHoldSpeed();
+            dismissPreciseSeek(true);
             // NEWTUBE(gestures): a drag held across an autoplay would have seeked the new video to
             // the old one's spot (the bar's and a swipe's alike): it ends here, seeking nothing.
             if (mTimeBar != null) {

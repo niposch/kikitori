@@ -20,6 +20,9 @@ public final class PlayerGesturePrefs {
     private static final String PREFS_NAME = "newtube_gestures";
     private static final String KEY_LEVEL_SWIPES = "level_swipes";
     private static final String KEY_SEEK_SWIPE = "seek_swipe";
+    private static final String KEY_PRECISE_HINTS = "precise_seek_hints";
+    /** Nothing on the seek bar shows that it can be pulled up, so its first drags say it. */
+    private static final int PRECISE_HINTS = 3;
 
     private PlayerGesturePrefs() {
     }
@@ -44,5 +47,20 @@ public final class PlayerGesturePrefs {
 
     public static void setSeekSwipeOn(Context context, boolean on) {
         prefs(context).edit().putBoolean(KEY_SEEK_SWIPE, on).apply();
+    }
+
+    /** Whether this drag on the seek bar should say that pulling up seeks precisely; counts it. */
+    static boolean takePreciseSeekHint(Context context) {
+        int shown = prefs(context).getInt(KEY_PRECISE_HINTS, 0);
+        if (shown >= PRECISE_HINTS) {
+            return false;
+        }
+        prefs(context).edit().putInt(KEY_PRECISE_HINTS, shown + 1).apply();
+        return true;
+    }
+
+    /** They found it: no more hints. */
+    static void onPreciseSeekUsed(Context context) {
+        prefs(context).edit().putInt(KEY_PRECISE_HINTS, PRECISE_HINTS).apply();
     }
 }

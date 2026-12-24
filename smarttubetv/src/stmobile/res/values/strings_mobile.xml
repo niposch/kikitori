@@ -23,6 +23,11 @@
     <string name="mobile_player_chapter_title" translatable="false">·\u0020%1$s</string>
     <!-- Over the video while a seek-bar drag rests on where playback was: letting go cancels. -->
     <string name="mobile_player_release_to_cancel">Release to cancel</string>
+    <!-- Precise seeking: the seek bar pulled up opens a strip of the video's frames -->
+    <string name="mobile_player_precise_hint">Pull up for precise seeking</string>
+    <string name="mobile_player_precise_play">Play from here</string>
+    <string name="mobile_player_precise_cancel">Back to where it was</string>
+    <string name="mobile_player_precise_strip">Precise seeking</string>
     <!-- Pill over the video while press-and-hold plays it at double speed. -->
     <string name="mobile_player_hold_speed" translatable="false">2x</string>
     <string name="mobile_player_pip">Picture-in-picture</string>
