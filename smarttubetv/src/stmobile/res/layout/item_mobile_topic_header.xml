@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NEWTUBE(topics): over the removed topics in the sheet that changes Home's chips (TopicsSheet). -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingHorizontal="20dp"
+    android:paddingTop="16dp"
+    android:paddingBottom="4dp"
+    android:textColor="@color/mobile_color_on_surface"
+    android:textSize="14sp"
+    android:textStyle="bold" />

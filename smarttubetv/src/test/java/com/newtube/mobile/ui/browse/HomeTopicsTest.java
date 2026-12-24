@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** NEWTUBE(topics): the user's own topics - what is kept of the typed text, and their section ids. */
+/** NEWTUBE(topics): topics that are searches - what is kept of a text, and their section ids. */
 public class HomeTopicsTest {
     @Test
     public void aTopicIsOneLineWithoutStraySpaces() {
@@ -16,10 +16,10 @@ public class HomeTopicsTest {
 
     @Test
     public void idsAreStableAndClearOfTheStockSections() {
-        assertEquals(HomeTopics.ownId("Jazz"), HomeTopics.ownId("Jazz"));
-        assertNotEquals(HomeTopics.ownId("Jazz"), HomeTopics.ownId("Blues"));
+        assertEquals(HomeTopics.searchId("Jazz"), HomeTopics.searchId("Jazz"));
+        assertNotEquals(HomeTopics.searchId("Jazz"), HomeTopics.searchId("Blues"));
         for (String topic : new String[] {"", "Jazz", "料理", "polygenelubricants"}) { // the last hashes to MIN_VALUE
-            assertTrue(HomeTopics.ownId(topic) >= 1000);
+            assertTrue(HomeTopics.searchId(topic) >= 1000);
         }
     }
 }
