@@ -33,8 +33,9 @@ Kikitori is a video app for immersion learning: you learn a language by watching
 - **Translations that wait.** They're blurred until you tap them, so you try to understand first. You can also show or hide them all.
 - **Cards from the video.** With Yomitori, a word becomes an Anki card with the sentence, the video's frame, the line said aloud and a link to the moment.
 - **An ordinary video app too.** Tap the bird in the player and all of this is gone until you want it back.
+- **Get ready for a video.** For Japanese, a tab shows the words and grammar you may not know yet, before you watch.
 
-It was made for Japanese, but works with the subtitles of other languages. If a video has none by people, it takes YouTube's automatic ones and tells you, as they have mistakes. A video with no subtitles in your language just plays.
+You can learn 21 languages with it, several at once if you like. Yomitori looks words up in 18 of them, explained in your main language; for Vietnamese, Arabic and Hindi, words go to another dictionary app. If a video has no subtitles by people, it takes YouTube's automatic ones and tells you, as they have mistakes. A video with no subtitles in your language just plays.
 
 Everything else comes from [NewTube](https://github.com/aleixrodriala/newtube), which Kikitori is built on: your subscriptions and playlists, background playback, picture-in-picture, saving videos, casting, SponsorBlock and more.
 
@@ -43,8 +44,8 @@ Everything else comes from [NewTube](https://github.com/aleixrodriala/newtube), 
 You need Android 7 or newer.
 
 1. **Install Kikitori** from the [latest release](https://github.com/niposch/kikitori/releases/latest). Most phones need the file ending in `arm64-v8a.apk`; `universal.apk` is for when you aren't sure.
-2. **Install [Yomitori](https://github.com/niposch/yomitori)** and download its dictionaries (Android 11 or newer). It's for Japanese. Without it, or for another language, words go to any dictionary app that takes text from Android's selection menu; cards need Yomitori.
-3. **Open Kikitori.** It asks which language you're learning and which you speak, and checks that Yomitori is ready. *Settings → Immersion* changes both later.
+2. **Install [Yomitori](https://github.com/niposch/yomitori)** (Android 11 or newer). It sets up the dictionaries for your languages. Without it, or for a language it doesn't know, words go to any dictionary app that takes text from Android's selection menu; cards need Yomitori.
+3. **Open Kikitori.** It asks which languages you're learning and which you speak, and checks that Yomitori is ready. *Settings → Immersion* changes both later.
 4. **Open a video** that has subtitles in the language you're learning, and tap a word.
 
 Signing in to YouTube is optional.
