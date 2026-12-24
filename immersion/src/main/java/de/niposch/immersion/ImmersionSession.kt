@@ -327,6 +327,9 @@ internal class ImmersionSession(
         overlay.show(shownLine(), controlsShown())
     }
 
+    /** How far the player keeps its buttons from the lower edge of the screen, clear of the home gesture */
+    val controlsLift get() = controls.paddingBottom
+
     private fun controlsShown() = controls.isShown && controls.alpha > 0.5f
 
     private fun speedUp() {
