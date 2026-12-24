@@ -70,6 +70,8 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
     private final List<BrowseSection> mErrorSections;
     private final Map<Integer, Observable<MediaGroup>> mGridMapping;
     private final Map<Integer, Observable<List<MediaGroup>>> mRowMapping;
+    /** NEWTUBE(topics): sections Home's chips show, whether or not the menu lists them. */
+    private final Map<Integer, BrowseSection> mTopicSections = new HashMap<>();
     private final Map<Integer, Callable<List<SettingsItem>>> mSettingsGridMapping;
     private final Map<Integer, Callable<List<Video>>> mLocalGridMappings;
     private final Map<Integer, BrowseSection> mSectionsMapping;
@@ -1562,7 +1564,26 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
             }
         }
 
-        return null;
+        return mTopicSections.get(sectionId);
+    }
+
+    /**
+     * NEWTUBE(topics): makes a stock section available to {@link #onSectionFocused} even while the
+     * user's menu leaves it out. Null when there is no such section here.
+     */
+    @Nullable
+    public BrowseSection addTopic(int sectionId) {
+        BrowseSection section = mSectionsMapping.get(sectionId);
+        if (section != null) {
+            mTopicSections.put(sectionId, section);
+        }
+        return section;
+    }
+
+    /** NEWTUBE(topics): ...and a section of its own, loaded from {@code groups}. */
+    public void addTopic(int sectionId, String title, Observable<List<MediaGroup>> groups) {
+        mTopicSections.put(sectionId, new BrowseSection(sectionId, title, BrowseSection.TYPE_ROW, -1, false));
+        mRowMapping.put(sectionId, groups);
     }
 
     private int findSectionIndex(int sectionId) {

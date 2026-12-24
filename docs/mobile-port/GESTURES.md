@@ -13,21 +13,29 @@ this repo's licence, and no code was taken from any of them).
 |---|---|---|---|
 | Portrait video | down | minimize to the mini player (unchanged) | `onDismissDrag*` |
 | Portrait video | up | fullscreen | `beginFullscreenSwipe(SWIPE_ENTER_FULLSCREEN)` |
-| Fullscreen, left 3/8 | up / down | brightness | `SwipeLevels` |
-| Fullscreen, right 3/8 | up / down | volume | `SwipeLevels` |
-| Fullscreen, centre 1/4 | down | leave fullscreen | `beginFullscreenSwipe(SWIPE_EXIT_FULLSCREEN)` |
+| Page under the video, at its top | down | fullscreen | `beginFullscreenSwipe(SWIPE_PULL_TO_FULLSCREEN)` |
+| Fullscreen, left 3/8 (switched on) | up / down | brightness | `SwipeLevels` |
+| Fullscreen, right 3/8 (switched on) | up / down | volume | `SwipeLevels` |
+| Fullscreen, anywhere else | down | leave fullscreen | `beginFullscreenSwipe(SWIPE_EXIT_FULLSCREEN)` |
 | Anywhere on the video | sideways | seek | `PlayerTimeBar.startSwipeScrub` |
 
 - `PlayerContainerLayout` decides: a drag becomes a swipe past 2x touch slop and 1.5x along one
   axis, and only if the activity claims it (`onSwipeStart`). A declined drag stays with the views
   under the finger for the whole touch, so a drag never turns into another swipe half-way.
+- The page under the video scrolls, so a drag there is only ever the pull into fullscreen, and
+  only when the page (and any list under the finger) was already at its top at touch-down, with
+  nothing lying over it (the comments panel). It is decided at one touch slop, just before the
+  page would take the touch for its own scroll. A flick does not commit it, unlike the other two
+  fullscreen swipes: the flick after the one that reached the top would.
 - Nothing starts during press-and-hold 2x, a seek bar drag, a minimize/open morph, the Back
   preview or PiP, nor from the status-bar band at the top or the home-gesture band at the bottom
   (sticky immersive delivers those edge swipes to the app too). Seeks don't start in the side
   bands where gesture navigation's Back begins. The seek bar's own touch band keeps its touches
   (it disallows interception), as YouTube's does.
-- Switches: `PlayerGesturePrefs` (brightness and volume together, seek alone), both on by
-  default. The fullscreen and minimize swipes are YouTube's own and always on.
+- Switches: `PlayerGesturePrefs` (brightness and volume together, seek alone). Seek is
+  on by default; brightness and volume are off, because with them on YouTube's swipe down out of
+  fullscreen only works from the middle quarter of the screen.
+  The fullscreen and minimize swipes are YouTube's own and always on.
 
 ## Fullscreen in and out
 
@@ -38,12 +46,16 @@ YouTube 21.18, measured:
 - **Down out of fullscreen:** commits ~150 dp. The video shrinks to 0.95 within ~40 dp and slides
   down at 0.84x the finger, stopping dead at 30% of the screen height.
 - Speed never commits either one; neither vibrates.
+- **The page pulled down into fullscreen** (YouTube 20.10, phone size): the page goes with the
+  finger and darkens, the video keeps its size in the middle of the black between. It commits past
+  about half the page's height, by distance alone. On a tablet on its side YouTube has no such pull.
 
 Here, both stick and let go like the minimize drag (`MagneticDrag`: 75% follow, one click at
 72 dp, a flick over 800 dp/s also goes). That is the app's drag language since the haptics round,
 and it says when letting go will act. Leaving fullscreen looks like YouTube's (0.95, capped at
 30%). Entering, YouTube shows nothing, so here the page slides up beneath the video, with the
-same 30% cap. The commit is `toggleFullscreen()`, the button's own, and the pull comes off in
+same 30% cap. The page pulled down looks like YouTube's and commits at the same 72 dp as the
+others; it also works beside the tablet's Up next column. The commit is `toggleFullscreen()`, the button's own, and the pull comes off in
 `onConfigurationChanged` (700 ms fallback when no rotation comes).
 
 ## Brightness and volume
@@ -82,3 +94,19 @@ same 30% cap. The commit is `toggleFullscreen()`, the button's own, and the pull
   ~3 min; across a portrait screen ~10 min. VLC's shape, so a short swipe nudges and a long one
   crosses a film, the same on any length of video. A drag on the bar stays the coarse,
   direct one.
+
+## Precise seeking
+
+- YouTube: drag the seek bar's dot up and a strip of pictures appears; dragging the strip finds
+  the spot, Play or a tap above the strip plays from it, the cross goes back to the start.
+- Here (`PreciseSeek`, `PreciseSeekStrip`): 48 dp up from where the finger landed on the bar
+  (`PlayerTimeBar.PullListener`). The bar's own drag ends without seeking, playback pauses, and
+  the same finger goes on through the video at the strip's scale, 24 dp to the second, so a frame
+  of a 30 fps video is about 2 px on a phone. Lifted, the strip stays; dragged directly it goes
+  with the finger, with a fling.
+- The frame on the screen is the player's own, by exact seeks, one at a time: the next is asked
+  for when the last one has shown (or after 2 s on a slow link).
+- The pictures are the video's storyboard (`StoryboardFrames`). The app clients' /player answers
+  carry it and the answer is still cached, so opening the mode costs no /player request, only the
+  sheets it draws. Without one the strip is a ruler of seconds.
+- Not on live streams, while casting, or in PiP. The first three drags of the bar say it exists.

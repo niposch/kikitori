@@ -77,7 +77,7 @@ internal class SubtitleOverlay(context: Context, private val session: ImmersionS
     /** In portrait there's little room under the player's buttons: not for the translation, and a text of two lines is smaller */
     private fun fit(controls: Boolean) {
         val tight = controls && height < dp(300)
-        column.translationY = -dp(if (tight) 44 else if (controls) 56 else 12).toFloat()
+        column.translationY = -(if (tight) dp(44) else if (controls) dp(56) + session.controlsLift else dp(12)).toFloat()
         translation.visibility = if (translated.isEmpty() || tight) View.GONE else View.VISIBLE
         val room = width - 2 * dp(24 + 10)
         val full = TextPaint(line.paint).apply { textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, resources.displayMetrics) }
