@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class GetReadyTest {
-    private val cues = listOf("発酵させると、", "この発酵がとても大事なんです。", "やっぱり時間がかかる", "ぬか床の匂い", "雑誌の発行").mapIndexed { i, text -> Cue(i * 1000L, i * 1000L + 900, text) }
+    private val cues = listOf("発酵させると、", "この発酵がとても大事なんです。", "やっぱり時間がかかる", "ぬか床の匂い", "雑誌の発行", "１１時に着く").mapIndexed { i, text -> Cue(i * 1000L, i * 1000L + 900, text) }
 
     private fun word(line: Int, said: String, word: String = said, reading: String = said, rank: Int = 5000, state: Int = -1): LineWord {
         val at = cues[line].text.indexOf(said)
@@ -53,6 +53,8 @@ class GetReadyTest {
     @Test fun todayIsNoGreeting() = assertEquals(0, chosen(word(0, "発酵", word = "今日は", reading = "こんにちは"), word(1, "発酵", word = "今日は", reading = "こんにちは")).size)
 
     @Test fun loanwordsAreLeftOut() = assertEquals(0, chosen(word(0, "レストラン"), word(1, "レストラン")).size)
+
+    @Test fun numbersAreLeftOut() = assertEquals(0, chosen(word(5, "１１時", reading = "じゅういちじ")).size)
 
     @Test fun grammarBetweenTheBasicsAndTheRare() {
         fun grammar(id: String, level: Int, line: Int) = LineGrammar(line, 0, 2, id, id, "", level)

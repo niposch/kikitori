@@ -57,6 +57,8 @@ internal object GetReady {
         if (word.word == "今日は") return false // nearly always 今日 and は, and こんにちは everyone knows
         val rank = places.map { it.rank }.filter { it > 0 }.minOrNull()
         if (word.state < 0 && rank != null && rank <= if (hiragana) KNOWN_IN_HIRAGANA else if (anki) SURELY_KNOWN else PROBABLY_KNOWN) return false
+        // １つ, 11時: numbers
+        if (places.all { place -> cues[place.line].text.substring(place.start, place.end).any(Char::isDigit) }) return false
         // Mostly English, and heard as that
         if (word.word.all { it in 'ァ'..'ヿ' }) return false
         // A few kana are as often a sound or a word split wrongly
