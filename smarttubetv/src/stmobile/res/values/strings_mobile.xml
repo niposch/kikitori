@@ -27,10 +27,16 @@
     <string name="mobile_topic_all">All</string>
     <string name="mobile_topic_podcasts">Podcasts</string>
     <string name="mobile_topic_add">Add a topic</string>
-    <string name="mobile_topic_add_message">Home gets a chip that shows videos YouTube finds for it. Hold the chip to remove it.</string>
+    <string name="mobile_topic_add_message">Home gets a chip that shows videos YouTube finds for it.</string>
     <string name="mobile_topic_add_hint">Topic</string>
     <string name="mobile_topic_remove">Remove the topic \u201c%1$s\u201d?</string>
     <string name="mobile_topic_remove_action">Remove</string>
+    <string name="mobile_topics_edit">Change the topics</string>
+    <string name="mobile_topics_title">Topics on Home</string>
+    <string name="mobile_topics_removed">Removed</string>
+    <!-- Spoken for the button beside a topic in that sheet -->
+    <string name="mobile_topic_remove_named">Remove %1$s</string>
+    <string name="mobile_topic_restore_named">Bring back %1$s</string>
     <!-- Precise seeking: the seek bar pulled up opens a strip of the video's frames -->
     <string name="mobile_player_precise_hint">Pull up for precise seeking</string>
     <string name="mobile_player_precise_play">Play from here</string>
