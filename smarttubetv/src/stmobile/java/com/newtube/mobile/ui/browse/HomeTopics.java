@@ -58,8 +58,8 @@ final class HomeTopics {
     /** Keys of the topics the user took out of the row ({@link Topic#key}). */
     private static final String KEY_REMOVED = "removed";
     /** Until the user changes the row: a few topics in it, the others offered in the sheet. */
-    private static final String REMOVED_AT_FIRST = TextUtils.join("\n", new String[] {
-            stockKey(MediaGroup.TYPE_GAMING), stockKey(MediaGroup.TYPE_LIVE), stockKey(MediaGroup.TYPE_SPORTS)});
+    private static final String REMOVED_AT_FIRST = stockKey(MediaGroup.TYPE_GAMING)
+            + "\n" + stockKey(MediaGroup.TYPE_LIVE) + "\n" + stockKey(MediaGroup.TYPE_SPORTS);
     private static final int MAX_OWN = 20;
     private static final int MAX_LENGTH = 60;
     /** Sections without an id of their own (MediaGroup's end at 22, Downloads is 200). */
@@ -176,7 +176,7 @@ final class HomeTopics {
                 return true;
             });
         }
-        TextView add = createChip("+ " + mActivity.getString(R.string.mobile_topic_add));
+        TextView add = createChip("+ " + mActivity.getString(R.string.mobile_topic_add_chip));
         add.setContentDescription(mActivity.getString(R.string.mobile_topic_add));
         add.setOnClickListener(v -> askForTopic(() -> { }));
         mChips.addView(add);
