@@ -100,7 +100,7 @@
         android:id="@+id/kikitori_update_hint"
         android:layout_width="0dp"
         android:layout_height="48dp"
-        android:background="@color/mobile_color_card"
+        android:background="?attr/newtubeColorCard"
         android:foreground="?attr/selectableItemBackground"
         android:gravity="center_vertical"
         android:orientation="horizontal"
