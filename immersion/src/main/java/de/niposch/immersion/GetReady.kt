@@ -33,12 +33,12 @@ internal object GetReady {
      */
     fun words(found: LineWords, cues: List<Cue>, most: Int, automatic: Boolean = false): List<Preview> {
         val byWord = found.all.filter { it.line in cues.indices }.groupBy { it.word to it.reading }
-        val new = byWord.filterValues { places -> isNew(places, found.anki) }.let { new ->
+        val new = byWord.filterValues { places -> isNew(places, cues, found.anki) }.let { new ->
             if (automatic) new.values.groupBy { it.first().reading }.values.map { same -> same.maxBy(::rank) }.associateBy { it.first().word to it.first().reading } else new
         }
         val newIn = new.values.flatten().groupingBy { it.line }.eachCount()
         val shown = HashSet<Int>()
-        return new.values.sortedByDescending(::worth).take(most).map { places ->
+        return new.values.sortedByDescending { worth(it, cues) }.take(most).map { places ->
             // The line that's easiest to follow: with few other new words, and neither a scrap nor a speech
             val best = places.minBy { newIn.getValue(it.line) * OTHER_WORD + abs(cues[it.line].text.length - GOOD_LENGTH) + if (it.line in shown) SHOWN else 0 }
             shown += best.line
@@ -50,23 +50,24 @@ internal object GetReady {
     }
 
     /** Whether someone who learns the language may not know it yet */
-    private fun isNew(places: List<LineWord>, anki: Boolean): Boolean {
+    private fun isNew(places: List<LineWord>, cues: List<Cue>, anki: Boolean): Boolean {
         val word = places.first()
+        val hiragana = inHiragana(places, cues)
         if (word.state > 0) return false // has cards that were studied
         val rank = places.map { it.rank }.filter { it > 0 }.minOrNull()
-        if (word.state < 0 && rank != null && rank <= if (hiragana(word.word)) KNOWN_IN_HIRAGANA else if (anki) SURELY_KNOWN else PROBABLY_KNOWN) return false
+        if (word.state < 0 && rank != null && rank <= if (hiragana) KNOWN_IN_HIRAGANA else if (anki) SURELY_KNOWN else PROBABLY_KNOWN) return false
         // Mostly English, and heard as that
         if (word.word.all { it in 'ァ'..'ヿ' }) return false
         // A few kana are as often a sound or a word split wrongly
         if (word.reading.length == 1 || word.word.all(::isKana) && word.word.length <= 2) return false
-        if (hiragana(word.word) && (places.size < 2 || word.word[0] == 'っ')) return false
+        if (hiragana && (places.size < 2 || word.reading[0] == 'っ')) return false
         // In no list and said once: a name, or misheard
         return rank != null || places.size > 1
     }
 
     /** Said often in this video counts most, then how common it is anywhere. Words in hiragana are mostly met early, or are others split wrongly (それに比べると) */
-    private fun worth(places: List<LineWord>): Double {
-        return 1.5 * ln(places.size.toDouble()) - 0.5 * ln(rank(places) / 1000.0) - if (hiragana(places.first().word)) IN_HIRAGANA else 0.0
+    private fun worth(places: List<LineWord>, cues: List<Cue>): Double {
+        return 1.5 * ln(places.size.toDouble()) - 0.5 * ln(rank(places) / 1000.0) - if (inHiragana(places, cues)) IN_HIRAGANA else 0.0
     }
 
     /** The same for grammar: what learners meet after the basics (N5) and before what's only written (N1). What's said all the time is known soon anyway, so that counts little */
@@ -81,7 +82,8 @@ internal object GetReady {
 
     private fun rank(places: List<LineWord>) = places.map { it.rank }.filter { it > 0 }.minOrNull() ?: UNRANKED
 
-    private fun hiragana(word: String) = word.all { it in 'ぁ'..'ゖ' || it == 'ー' }
+    /** As it's written in the lines: the dictionary has こんにちは as 今日は */
+    private fun inHiragana(places: List<LineWord>, cues: List<Cue>) = places.all { place -> cues[place.line].text.substring(place.start, place.end).all { it in 'ぁ'..'ゖ' || it == 'ー' } }
 
     private fun isKana(c: Char) = c in 'ぁ'..'ヿ'
 
