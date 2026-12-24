@@ -61,6 +61,7 @@
     <string name="immersion_get_yomitori">Get Yomitori</string>
     <string name="immersion_yomitori_old_title">Yomitori needs an update</string>
     <string name="immersion_yomitori_old">The Yomitori on this device is too old for this version of Kikitori. Update it to look up words again.</string>
+    <string name="immersion_yomitori_old_language">The Yomitori on this device doesn’t know %1$s. The newest version does.</string>
     <string name="immersion_update_yomitori">Update Yomitori</string>
     <string name="immersion_kikitori_old_title">Kikitori needs an update</string>
     <string name="immersion_kikitori_old">Yomitori is newer and no longer understands this version of Kikitori. Update Kikitori to look up words again.</string>
@@ -68,7 +69,7 @@
     <string name="immersion_not_now">Not now</string>
     <string name="immersion_selected">%1$d lines together: tap a word to look it up in them</string>
     <string name="immersion_untranslated">YouTube didn’t give a translation</string>
-    <string name="immersion_no_other_app">Yomitori only knows Japanese so far. To look up words in %1$s, install a dictionary app that shows up when you select text.</string>
+    <string name="immersion_no_other_app">Yomitori doesn’t know %1$s yet. To look up words in it, install a dictionary app that shows up when you select text.</string>
     <string name="immersion_set_up_again">Set up again</string>
     <string name="first_step">%1$d of %2$d</string>
     <string name="first_languages">Your languages</string>
@@ -87,7 +88,7 @@
     <string name="first_open_yomitori">Open Yomitori</string>
     <string name="first_missing">Get Yomitori</string>
     <string name="first_missing_text">It\'s Kikitori\'s sister app, the dictionary that opens when you tap a word.</string>
-    <string name="first_other">Yomitori only knows Japanese so far</string>
+    <string name="first_other">Yomitori doesn’t know this language yet</string>
     <string name="first_other_text">Words in %1$s open in another dictionary or translation app you have. Try it here:</string>
     <string name="first_old_android">Yomitori needs Android 11</string>
     <string name="first_old_android_text">Words open in another dictionary or translation app you have. Try it here:</string>

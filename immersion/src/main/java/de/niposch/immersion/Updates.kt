@@ -33,13 +33,24 @@ internal object Updates {
 
 /** Says why a word can't be looked up, with the way out of it. */
 internal object UpdateDialog {
-    /** No [yomitori]: there's none, or none for the [language]. [onStay] if the user doesn't go for the update */
+    /** No [yomitori]: there's none, or none for the [language], which an update may change. [onStay] if the user doesn't go for the update */
     fun show(activity: Activity, yomitori: Yomitori?, onStay: () -> Unit, language: String = "ja") {
         if (yomitori == null && language.substringBefore('-') !in Yomitori.NEWEST_KNOWS) {
             AlertDialog.Builder(activity)
                 .setTitle(R.string.immersion_no_dictionary_title)
                 .setMessage(activity.getString(R.string.immersion_no_other_app, Settings.nameOf(language)))
                 .setPositiveButton(android.R.string.ok) { _, _ -> onStay() }
+                .setOnCancelListener { onStay() }
+                .showRounded(activity)
+            return
+        }
+        val old = if (yomitori == null) Yomitori.installed(activity)?.takeIf { it.needsUpdateFor(language) } else null
+        if (old != null) {
+            AlertDialog.Builder(activity)
+                .setTitle(R.string.immersion_yomitori_old_title)
+                .setMessage(activity.getString(R.string.immersion_yomitori_old_language, Settings.nameOf(language)))
+                .setPositiveButton(R.string.immersion_update_yomitori) { _, _ -> Updates.openYomitori(activity, old) }
+                .setNegativeButton(R.string.immersion_not_now) { _, _ -> onStay() }
                 .setOnCancelListener { onStay() }
                 .showRounded(activity)
             return

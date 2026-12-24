@@ -29,6 +29,14 @@ class YomitoriTest {
         assertEquals(setOf("ja", "es", "de"), Yomitori.languages("ja, es,DE"))
     }
 
+    @Test fun anUpdateHelpsWithALanguageOnlyTheNewestKnows() {
+        val old = Yomitori(android.content.ComponentName("a", "b"), 1, 1)
+        assertEquals(true, old.needsUpdateFor("fr"))
+        assertEquals(true, old.needsUpdateFor("pt-BR"))
+        assertEquals(false, old.needsUpdateFor("ja-JP"))
+        assertEquals(false, old.needsUpdateFor("vi"))
+    }
+
     @Test fun eachBuildLooksForItsOwnKindFirst() {
         assertEquals("de.niposch.yomitori.debug", Yomitori.preferred(debug = true).first())
         assertEquals("de.niposch.yomitori", Yomitori.preferred(debug = false).first())
