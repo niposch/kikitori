@@ -5596,6 +5596,13 @@ public class MobilePlaybackActivity extends MobileActivity
     private static final float FULLSCREEN_PULL_SCALE = 0.95f;
     private static final float FULLSCREEN_PULL_SCALE_DP = 38f;
     private static final float FULLSCREEN_PULL_MAX = 0.3f;
+    /**
+     * YouTube 20.10, measured: swiped up, the video grows with the finger from its lower edge, over
+     * the status bar, to 1.25 times its size at 72 dp from where the finger landed. It starts here
+     * where the swipe is recognized (2x touch slop), so it never jumps.
+     */
+    private static final float FULLSCREEN_GROW_MAX = 0.25f;
+    private static final float FULLSCREEN_GROW_FROM_DP = 16f;
 
     private SwipeLevels mSwipeLevels;
     private float mSwipeDownRawX;
@@ -5603,6 +5610,9 @@ public class MobilePlaybackActivity extends MobileActivity
     private float mSwipeStartDy;
     @Nullable
     private MagneticDrag mFullscreenMagnet;
+    /** Swiping up: the same click at the same place, but the video stays on the finger all the way. */
+    @Nullable
+    private MagneticDrag mEnterMagnet;
     /** The fullscreen swipe (SWIPE_ENTER_, _EXIT_, _PULL_TO_FULLSCREEN) under the finger or settling. */
     private int mFullscreenSwipe;
     @Nullable
@@ -5778,10 +5788,9 @@ public class MobilePlaybackActivity extends MobileActivity
     /**
      * Up into fullscreen from the portrait page, or down out of it. Coming down moves the way
      * YouTube 21.18's does (measured): the video shrinks a little and slides down with the finger,
-     * stopping at 30% of its height. Going up, YouTube shows nothing until the rotation; here the
-     * page slides up beneath the video as far, so the finger sees where it is going. Both stick and
-     * let go with the minimize drag's click at the same 72 dp (YouTube: ~70 dp up, ~150 dp down,
-     * no haptics); past it, letting go rotates - the fullscreen button's own toggle.
+     * stopping at 30% of its height. Going up, the video grows with the finger, as YouTube's does.
+     * Both let go with the minimize drag's click at the same 72 dp (YouTube: ~70 dp up, ~150 dp
+     * down, no haptics); past it, letting go rotates - the fullscreen button's own toggle.
      */
     private int beginFullscreenSwipe(int swipe) {
         if (mPlayer == null || mMorphAnimator != null || mMorphFraction != 0f) {
@@ -5798,6 +5807,12 @@ public class MobilePlaybackActivity extends MobileActivity
     }
 
     private MagneticDrag fullscreenMagnet() {
+        if (mFullscreenSwipe == SWIPE_ENTER_FULLSCREEN) {
+            if (mEnterMagnet == null) {
+                mEnterMagnet = new MagneticDrag(mContainer, 1f, this::applyFullscreenPull);
+            }
+            return mEnterMagnet;
+        }
         if (mFullscreenMagnet == null) {
             mFullscreenMagnet = new MagneticDrag(mContainer, MINIMIZE_PULL, this::applyFullscreenPull);
         }
@@ -5811,11 +5826,7 @@ public class MobilePlaybackActivity extends MobileActivity
         }
         float pulled = Math.min(Math.max(0f, px), mVideoArea.getHeight() * FULLSCREEN_PULL_MAX);
         if (mFullscreenSwipe == SWIPE_ENTER_FULLSCREEN) {
-            // The page passes under the video box: the watch column draws that box last.
-            View page = findViewById(R.id.mobile_watch_area);
-            if (page != null) {
-                page.setTranslationY(-pulled);
-            }
+            growVideo(px);
             return;
         }
         if (mFullscreenSwipe == SWIPE_PULL_TO_FULLSCREEN) {
@@ -5842,6 +5853,32 @@ public class MobilePlaybackActivity extends MobileActivity
         mVideoArea.setScaleX(scale);
         mVideoArea.setScaleY(scale);
         mVideoArea.setTranslationY(pulled);
+    }
+
+    /** The video {@code px} of finger travel into the swipe up: larger, its lower edge where it was. */
+    private void growVideo(float px) {
+        float density = getResources().getDisplayMetrics().density;
+        float way = (px / density - FULLSCREEN_GROW_FROM_DP) / (MagneticDrag.DETACH_DP - FULLSCREEN_GROW_FROM_DP);
+        float scale = 1f + FULLSCREEN_GROW_MAX * Math.max(0f, Math.min(1f, way));
+        int width = mVideoArea.getWidth();
+        int height = mVideoArea.getHeight();
+        letVideoOverStatusBar(true);
+        mVideoArea.setPivotX(width / 2f);
+        mVideoArea.setPivotY(height);
+        mVideoArea.setScaleX(scale);
+        mVideoArea.setScaleY(scale);
+        // No wider than it was: beside it may be the tablet's Up next column.
+        int side = Math.round((width - width / scale) / 2f);
+        mVideoArea.setClipBounds(new android.graphics.Rect(side, 0, width - side, height));
+    }
+
+    /** The content's padding keeps the page off the status bar, and would cut the growing video there. */
+    private void letVideoOverStatusBar(boolean over) {
+        ViewGroup content = findViewById(android.R.id.content);
+        if (content != null && content.getClipToPadding() == over) {
+            content.setClipToPadding(!over);
+            content.setClipChildren(!over);
+        }
     }
 
     /** {@code velocity}: px/s toward the swipe's goal (negative = flicked back). */
@@ -5927,6 +5964,9 @@ public class MobilePlaybackActivity extends MobileActivity
         if (mFullscreenMagnet != null) {
             mFullscreenMagnet.finish(); // a configuration change mid-drag: its catch-up spring stops too
         }
+        if (mEnterMagnet != null) {
+            mEnterMagnet.finish();
+        }
         if (mFullscreenSwipe != 0) {
             applyFullscreenPull(0f);
             View page = findViewById(R.id.mobile_watch_area);
@@ -5937,7 +5977,9 @@ public class MobilePlaybackActivity extends MobileActivity
                 mVideoArea.setScaleX(1f);
                 mVideoArea.setScaleY(1f);
                 mVideoArea.setTranslationY(0f);
+                mVideoArea.setClipBounds(null);
             }
+            letVideoOverStatusBar(false);
         }
         mFullscreenSwipe = 0;
     }
