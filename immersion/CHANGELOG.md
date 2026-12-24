@@ -2,6 +2,10 @@
 
 Kikitori's own versions. What it takes over from NewTube is in [NewTube's changelog](../CHANGELOG.md).
 
+## Unreleased
+
+- **Get ready** is there for every language, not only Japanese. It needs Yomitori 6.9.0
+
 ## 1.3.0
 
 - **Get ready**, a tab under videos in Japanese: words and grammar from the video you may not know yet, the most helpful first, each with its line to hear. Look at as many as you like and tap *Watch*. It needs Yomitori 6.8.0

@@ -33,7 +33,7 @@ Kikitori is a video app for immersion learning: you learn a language by watching
 - **Translations that wait.** They're blurred until you tap them, so you try to understand first. You can also show or hide them all.
 - **Cards from the video.** With Yomitori, a word becomes an Anki card with the sentence, the video's frame, the line said aloud and a link to the moment.
 - **An ordinary video app too.** Tap the bird in the player and all of this is gone until you want it back.
-- **Get ready for a video.** For Japanese, a tab shows the words and grammar you may not know yet, before you watch.
+- **Get ready for a video.** A tab shows the words and grammar you may not know yet, before you watch.
 
 You can learn 21 languages with it, several at once if you like. Yomitori looks words up in 18 of them, explained in your main language; for Vietnamese, Arabic and Hindi, words go to another dictionary app. If a video has no subtitles by people, it takes YouTube's automatic ones and tells you, as they have mistakes. A video with no subtitles in your language just plays.
 
