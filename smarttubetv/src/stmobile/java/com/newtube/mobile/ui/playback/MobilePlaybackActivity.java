@@ -2312,7 +2312,10 @@ public class MobilePlaybackActivity extends MobileActivity
             left = Math.max(bars.left, strip);
             right = Math.max(bars.right, strip);
             top = bars.top;
-            bottom = bars.bottom;
+            // Clear of the home gesture, as YouTube's: a seek bar down in its band cannot be pulled up
+            // (precise seeking) without the system bars coming in with it. 0 with buttons.
+            bottom = rootInsets == null ? 0 : Math.max(bars.bottom,
+                    rootInsets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures()).bottom);
         }
         if (mControlsRoot.getPaddingLeft() != left || mControlsRoot.getPaddingTop() != top
                 || mControlsRoot.getPaddingRight() != right || mControlsRoot.getPaddingBottom() != bottom) {

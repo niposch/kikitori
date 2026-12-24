@@ -159,6 +159,7 @@ final class PreciseSeek {
         mSeeking = false;
         // The very last instant has no frame to show, and playing from there would just end.
         mStrip.show(positionMs, Math.max(1, durationMs - 1));
+        mOverlay.bringToFront(); // over whatever else lies on the video, subtitles above all
         mOverlay.animate().cancel();
         mOverlay.setAlpha(0f);
         mOverlay.setVisibility(View.VISIBLE);
