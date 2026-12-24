@@ -18,7 +18,7 @@ NewTube for learning a language from videos, and the sister app of Yomitori, the
 
 **Studying.** At the transcript's foot are the player's buttons, and on either side of them one that switches through what comes after a line (play on, pause, repeat it) and one for the translation (blurred until tapped, shown, off). ⋯, or the bird held, has both too, and the rest: the languages, whether the time between lines is played, fast (2×) or skipped, the text size and the timing of this video's lines.
 
-**Before a video.** A third tab, *Get ready*, is there for Japanese when Yomitori can say what words and grammar are in the lines (from 6.8.0 on). Opening it pauses the video and shows words and constructions that may be new, the most helpful first, each with a line to hear.
+**Before a video.** A third tab, *Get ready*, is there for Japanese when Yomitori can say what words and grammar are in the lines (from 6.8.0 on). Opening it pauses the video and shows words and constructions that may be new, the most helpful first, each with a line to hear: ten words and five constructions, and up to a hundred of each below.
 - Which words: not those with studied cards in Anki, nor, without a card, the most common ones (1,500, or 500 if there's Anki to go by). Of the rest, those said most in this video, then the more common ones. The numbers are in `GetReady`.
 - ✓ says it's known: it goes, also before other videos, and the next one takes its place.
 - *Watch*, or another tab, goes back to where the video was; to its start, if it had only just begun.

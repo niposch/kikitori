@@ -117,7 +117,7 @@ class FirstStartActivity : Activity() {
             newer.isNotEmpty() -> missing(R.string.immersion_yomitori_old_title, getString(R.string.immersion_yomitori_old_language, newer.joinToString(", ", transform = Settings::nameOf)), R.string.immersion_update_yomitori) {
                 Updates.openYomitori(this, yomitori)
             }
-            languages.isEmpty() -> elsewhere(getString(R.string.first_other), getString(R.string.first_other_text, settings.learned.joinToString(", ", transform = Settings::nameOf)))
+            languages.isEmpty() -> elsewhere(getString(R.string.first_other, settings.learned.joinToString(", ", transform = Settings::nameOf)), getString(R.string.first_other_text))
             yomitori == null && Build.VERSION.SDK_INT < 30 -> elsewhere(getString(R.string.first_old_android), getString(R.string.first_old_android_text))
             yomitori == null -> missing(R.string.first_missing, R.string.first_missing_text, R.string.immersion_get_yomitori) { Updates.openYomitori(this, null) }
             yomitori.fit == Yomitori.Fit.YOMITORI_TOO_OLD ->

@@ -88,8 +88,8 @@
     <string name="first_open_yomitori">Open Yomitori</string>
     <string name="first_missing">Get Yomitori</string>
     <string name="first_missing_text">It\'s Kikitori\'s sister app, the dictionary that opens when you tap a word.</string>
-    <string name="first_other">Yomitori doesn’t know this language yet</string>
-    <string name="first_other_text">Words in %1$s open in another dictionary or translation app you have. Try it here:</string>
+    <string name="first_other">Yomitori doesn’t know %1$s yet</string>
+    <string name="first_other_text">Words open in another dictionary or translation app you have. Try it here:</string>
     <string name="first_old_android">Yomitori needs Android 11</string>
     <string name="first_old_android_text">Words open in another dictionary or translation app you have. Try it here:</string>
     <string name="first_no_app">Install a dictionary app that shows up when you select text, then come back.</string>
