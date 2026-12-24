@@ -50,6 +50,8 @@ class GetReadyTest {
 
     @Test fun firstWordsInHiraganaAreKnown() = assertEquals(0, chosen(word(2, "やっぱり", word = "矢っ張り", rank = 3000), word(2, "やっぱり", word = "矢っ張り", rank = 3000), anki = true).size)
 
+    @Test fun todayIsNoGreeting() = assertEquals(0, chosen(word(0, "発酵", word = "今日は", reading = "こんにちは"), word(1, "発酵", word = "今日は", reading = "こんにちは")).size)
+
     @Test fun loanwordsAreLeftOut() = assertEquals(0, chosen(word(0, "レストラン"), word(1, "レストラン")).size)
 
     @Test fun grammarBetweenTheBasicsAndTheRare() {
