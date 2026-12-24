@@ -54,6 +54,7 @@ internal object GetReady {
         val word = places.first()
         val hiragana = inHiragana(places, cues)
         if (word.state > 0) return false // has cards that were studied
+        if (word.word == "今日は") return false // nearly always 今日 and は, and こんにちは everyone knows
         val rank = places.map { it.rank }.filter { it > 0 }.minOrNull()
         if (word.state < 0 && rank != null && rank <= if (hiragana) KNOWN_IN_HIRAGANA else if (anki) SURELY_KNOWN else PROBABLY_KNOWN) return false
         // Mostly English, and heard as that
