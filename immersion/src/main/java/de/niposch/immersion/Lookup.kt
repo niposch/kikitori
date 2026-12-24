@@ -42,9 +42,9 @@ internal object Lookup {
     const val EXTRA = "de.niposch.yomitori.extra."
 
     /** Has [yomitori] set [languages] up; one from before there were others than Japanese just opens */
-    fun setUp(activity: Activity, yomitori: Yomitori, languages: List<String>) {
+    fun setUp(activity: Activity, yomitori: Yomitori, languages: List<String>, speaks: String) {
         val intent = if (yomitori.hasLanguages) Intent(ACTION).setType("text/plain").setComponent(yomitori.component)
-            .putExtra(EXTRA + "VERSION", yomitori.version).putExtra(EXTRA + "LANGUAGE", languages.joinToString(","))
+            .putExtra(EXTRA + "VERSION", yomitori.version).putExtra(EXTRA + "LANGUAGE", languages.joinToString(",")).putExtra(EXTRA + "SPEAKS", speaks)
         else activity.packageManager.getLaunchIntentForPackage(yomitori.component.packageName) ?: return
         runCatching { activity.startActivity(intent) }
     }

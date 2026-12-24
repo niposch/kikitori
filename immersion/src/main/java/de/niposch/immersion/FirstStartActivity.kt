@@ -142,7 +142,7 @@ class FirstStartActivity : Activity() {
                 } else if (Yomitori.Dictionary.MISSING in dictionaries.values) {
                     val without = languages.filter { dictionaries[it] == Yomitori.Dictionary.MISSING }
                     missing(R.string.first_empty, getString(R.string.first_empty_text, without.joinToString(", ", transform = Settings::nameOf)), R.string.first_open_yomitori) {
-                        Lookup.setUp(this, yomitori, without)
+                        Lookup.setUp(this, yomitori, without, settings.translation)
                     }
                 } else {
                     start(getString(if (dictionaries.values.all { it == Yomitori.Dictionary.THERE }) R.string.first_ready else R.string.first_installed))
