@@ -2323,6 +2323,9 @@ public class MobileBrowseActivity extends MobileActivity
                 // First FRESH feed content is on screen -> the launch-critical /browse chain is
                 // done; now the heavy one-time session warmup can run without racing it.
                 SessionWarmup.start(this);
+                if (mCurrentSectionId == MediaGroup.TYPE_HOME && mTopics != null) {
+                    mTopics.onHomeLoaded();
+                }
             }
         });
     }

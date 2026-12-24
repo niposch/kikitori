@@ -8,7 +8,7 @@ Kikitori's own versions. What it takes over from NewTube is in [NewTube's change
 - Learn several languages at once: each video has its lines in the one it's in
 - The player's gestures are more like YouTube's: swipe the video up, or the page under it down, for full screen, and swipe down to leave it. Pull the seek bar up to find an exact spot
 - Swiping on the video for brightness and volume is off to start with, as it got in the way of leaving full screen. The settings turn it back on
-- Topics above the videos on the home screen, such as music and news, and your own. The pencil beside them adds, removes and brings back topics
+- Topics above the videos on the home screen: your own, the ones YouTube picks for your account when you're signed in, and some such as music and news. The pencil beside them adds, removes and brings back topics
 - On tablets, videos open with their page, and what's next is beside the video
 - If your Yomitori is too old for the language you're learning, Kikitori says so
 - When there's an update, a line at the top of the home screen says so. Tap it to get the update, or close it until the next one

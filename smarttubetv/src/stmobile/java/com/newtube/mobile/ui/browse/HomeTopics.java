@@ -34,14 +34,14 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
- * NEWTUBE(topics): the row of topic chips over Home, like YouTube's: All, then YouTube's topic
- * pages, then the user's own topics, each a search. The pencil beside the row removes any of them,
- * brings the removed ones back and adds new ones ({@link TopicsSheet}). YouTube's own chips are personal and come only
- * with its web and app home feeds, which refuse this app's TV sign-in; the topic pages and search
- * work for everyone.
+ * NEWTUBE(topics): the row of topic chips over Home, like YouTube's: All, then the
+ * user's own topics and those YouTube picks for the account ({@link AccountTopics}), each a search,
+ * then YouTube's topic pages. The pencil beside the row removes any of them, brings the removed
+ * ones back and adds new ones ({@link TopicsSheet}).
  *
  * <p>A chip shows its topic as a section of {@link BrowsePresenter} on the Home tab, so loading,
  * paging, errors and the feed cache are the ones every section has.</p>
@@ -59,7 +59,7 @@ final class HomeTopics {
     private static final int MAX_LENGTH = 60;
     /** Sections without an id of their own (MediaGroup's end at 22, Downloads is 200). */
     private static final int PODCASTS_ID = 210;
-    private static final int OWN_ID_BASE = 1_000;
+    private static final int SEARCH_ID_BASE = 1_000;
 
     private static final String BROWSE_PODCASTS = "FEtopics_podcasts";
 
@@ -69,6 +69,9 @@ final class HomeTopics {
     private final LinearLayout mChips;
     private final Host mHost;
     private final Map<Integer, TextView> mViews = new LinkedHashMap<>();
+    private final AccountTopics mAccountTopics;
+    /** Whose topics the row shows; null when signed out. */
+    private String mAccount;
     private final List<Topic> mShown = new ArrayList<>();
     private final List<Topic> mRemoved = new ArrayList<>();
     /** The user's own topics removed since the sheet opened: gone for good once it opens again. */
@@ -78,7 +81,7 @@ final class HomeTopics {
 
     /** A topic of the row, or one the user took out of it. */
     static final class Topic {
-        /** Tells topics apart across app starts: an own topic's text, or {@link #stockKey}. */
+        /** Tells topics apart across app starts: the text of a search, or {@link #stockKey}. */
         final String key;
         final int id;
         final String title;
@@ -94,6 +97,7 @@ final class HomeTopics {
         mActivity = activity;
         mHost = host;
         mRow = activity.findViewById(R.id.mobile_topics);
+        mAccountTopics = new AccountTopics(activity, PREFS_NAME);
         mScroll = activity.findViewById(R.id.mobile_topics_scroll);
         mChips = activity.findViewById(R.id.mobile_topic_chips);
         activity.findViewById(R.id.mobile_topics_edit).setOnClickListener(v -> {
@@ -107,6 +111,28 @@ final class HomeTopics {
     void setup(@NonNull BrowsePresenter presenter) {
         mPresenter = presenter;
         rebuild();
+    }
+
+    /** Home has fresh content: from this account, whose topics may be due. */
+    void onHomeLoaded() {
+        if (!Objects.equals(mAccount, AccountTopics.currentAccount())) {
+            mJustRemovedOwn.clear();
+            rebuild();
+            leaveIfGone();
+        }
+        mAccountTopics.refreshIfStale(mAccount, () -> {
+            if (!mActivity.isFinishing() && !mActivity.isDestroyed()) {
+                rebuild();
+                leaveIfGone();
+            }
+        });
+    }
+
+    /** The topic on screen left the row (another account's, or pushed out by newer ones). */
+    private void leaveIfGone() {
+        if (mRow.getVisibility() == View.VISIBLE && !mViews.containsKey(mSelectedId)) {
+            mHost.onTopicChosen(MediaGroup.TYPE_HOME);
+        }
     }
 
     /** Covered by the You panel, the row must not be read out behind it. */
@@ -139,6 +165,15 @@ final class HomeTopics {
     private void rebuild() {
         mShown.clear();
         mRemoved.clear();
+        ContentService content = YouTubeServiceManager.instance().getContentService();
+        mAccount = AccountTopics.currentAccount();
+        List<String> own = stored(KEY_OWN);
+        Set<String> searches = new LinkedHashSet<>(own);
+        searches.addAll(mAccountTopics.topics(mAccount));
+        for (String text : searches) {
+            mPresenter.addTopic(searchId(text), text, content.getSearchObserve(text));
+            mShown.add(new Topic(text, searchId(text), text));
+        }
         Set<String> removed = new LinkedHashSet<>(stored(KEY_REMOVED));
         // Trending is gone from YouTube; Kids has an app and an account of its own.
         for (int id : new int[] {MediaGroup.TYPE_MUSIC, MediaGroup.TYPE_GAMING, MediaGroup.TYPE_NEWS,
@@ -148,18 +183,16 @@ final class HomeTopics {
                 place(new Topic(stockKey(id), id, section.getTitle()), removed);
             }
         }
-        ContentService content = YouTubeServiceManager.instance().getContentService();
         // No Movies: YouTube's page for them (FEtopics_movies) is its film shop, with next to nothing
         // that plays here.
         String podcasts = mActivity.getString(R.string.mobile_topic_podcasts);
         mPresenter.addTopic(PODCASTS_ID, podcasts, content.getChannelObserve(BROWSE_PODCASTS));
         place(new Topic(stockKey(PODCASTS_ID), PODCASTS_ID, podcasts), removed);
-        for (String text : stored(KEY_OWN)) {
-            mPresenter.addTopic(ownId(text), text, content.getSearchObserve(text));
-            mShown.add(new Topic(text, ownId(text), text));
-        }
-        for (String text : mJustRemovedOwn) {
-            mRemoved.add(new Topic(text, ownId(text), text));
+        Set<String> removedSearches = new LinkedHashSet<>(mJustRemovedOwn);
+        removedSearches.addAll(mAccountTopics.removed(mAccount));
+        removedSearches.removeAll(searches);
+        for (String text : removedSearches) {
+            mRemoved.add(new Topic(text, searchId(text), text));
         }
 
         mChips.removeAllViews();
@@ -206,14 +239,19 @@ final class HomeTopics {
     }
 
     void remove(Topic topic) {
-        List<String> own = stored(KEY_OWN);
-        if (own.remove(topic.key)) {
-            mJustRemovedOwn.add(topic.key);
-            store(KEY_OWN, own);
-        } else {
+        if (topic.id < SEARCH_ID_BASE) {
             List<String> removed = stored(KEY_REMOVED);
             removed.add(topic.key);
             store(KEY_REMOVED, removed);
+        } else {
+            List<String> own = stored(KEY_OWN);
+            if (own.remove(topic.key)) {
+                mJustRemovedOwn.add(topic.key);
+                store(KEY_OWN, own);
+            }
+            if (mAccountTopics.topics(mAccount).contains(topic.key)) {
+                mAccountTopics.remove(mAccount, topic.key);
+            }
         }
         rebuild();
         if (mSelectedId == topic.id) {
@@ -222,11 +260,17 @@ final class HomeTopics {
     }
 
     void restore(Topic topic) {
-        List<String> removed = stored(KEY_REMOVED);
-        if (removed.remove(topic.key)) {
+        if (topic.id < SEARCH_ID_BASE) {
+            List<String> removed = stored(KEY_REMOVED);
+            removed.remove(topic.key);
             store(KEY_REMOVED, removed);
         } else {
-            addOwn(topic.key);
+            if (mAccountTopics.removed(mAccount).contains(topic.key)) {
+                mAccountTopics.restore(mAccount, topic.key);
+            }
+            if (mJustRemovedOwn.contains(topic.key)) {
+                addOwn(topic.key);
+            }
         }
         rebuild();
     }
@@ -238,8 +282,8 @@ final class HomeTopics {
 
     /** The same topic keeps its id, and with it its cached feed, wherever it stands in the row. */
     @VisibleForTesting
-    static int ownId(String topic) {
-        return OWN_ID_BASE + (topic.hashCode() & 0x3FFFFFFF);
+    static int searchId(String topic) {
+        return SEARCH_ID_BASE + (topic.hashCode() & 0x3FFFFFFF);
     }
 
     private SharedPreferences prefs() {
@@ -306,7 +350,7 @@ final class HomeTopics {
         addOwn(text);
         rebuild();
         onAdded.run();
-        mHost.onTopicChosen(ownId(text));
+        mHost.onTopicChosen(searchId(text));
     }
 
     private void addOwn(String text) {
