@@ -32,7 +32,7 @@ class GetReadyTest {
     }
 
     @Test fun aWordInKanaIsShownInKana() {
-        val word = chosen(word(2, "やっぱり", word = "矢っ張り", reading = "やっぱり")).single()
+        val word = chosen(word(2, "やっぱり", word = "矢っ張り", reading = "やっぱり", rank = 6000), word(2, "やっぱり", word = "矢っ張り", reading = "やっぱり", rank = 6000)).single()
         assertEquals("やっぱり", word.title)
         assertEquals(null, word.reading)
     }
@@ -47,6 +47,8 @@ class GetReadyTest {
         assertEquals(listOf("発酵"), GetReady.words(found, cues, 10, automatic = true).map { it.key })
         assertEquals(2, GetReady.words(found, cues, 10).size)
     }
+
+    @Test fun firstWordsInHiraganaAreKnown() = assertEquals(0, chosen(word(2, "やっぱり", word = "矢っ張り", rank = 3000), word(2, "やっぱり", word = "矢っ張り", rank = 3000), anki = true).size)
 
     @Test fun loanwordsAreLeftOut() = assertEquals(0, chosen(word(0, "レストラン"), word(1, "レストラン")).size)
 
