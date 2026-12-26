@@ -5,6 +5,7 @@ Kikitori's own versions. What it takes over from NewTube is in [NewTube's change
 ## Unreleased
 
 - Videos on the home screen that YouTube sends without a title get it, with their channel, views, date and length
+- On tablets on their side, comments open beside the video instead of over its page
 
 ## 1.3.0
 

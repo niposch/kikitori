@@ -257,6 +257,9 @@ public class MobilePlaybackActivity extends MobileActivity
     private NestedScrollView mWatchSide;
     private LinearLayout mWatchSideContent;
     private boolean mSideColumn;
+    /** NEWTUBE(tablet-page): the comments' frame, in the side column's place while there is one. */
+    private CommentsPanelLayout mCommentsFrame;
+    private boolean mCommentsShown;
     /** NEWTUBE(precise-seek): the seek bar pulled up. */
     @Nullable
     private PreciseSeek mPreciseSeek;
@@ -1107,7 +1110,8 @@ public class MobilePlaybackActivity extends MobileActivity
 
         // Comments open the panel over the watch page; live chat opens its bottom sheet. The
         // panel is created here, after the player's back handler, so its own is asked first.
-        mCommentsPanel = new CommentsPanel(this, findViewById(R.id.mobile_comments_panel), mCommentsHost);
+        mCommentsFrame = findViewById(R.id.mobile_comments_panel);
+        mCommentsPanel = new CommentsPanel(this, mCommentsFrame, mCommentsHost);
         if (mWatchCommentsEntry != null) {
             mWatchCommentsEntry.setOnClickListener(v -> onCommentsEntryClicked());
         }
@@ -1249,6 +1253,7 @@ public class MobilePlaybackActivity extends MobileActivity
             mWatchSide.getLayoutParams().width = width;
             mWatchSide.requestLayout();
         }
+        placeComments(width);
         ViewGroup.MarginLayoutParams root = (ViewGroup.MarginLayoutParams) mWatchRoot.getLayoutParams();
         if (root.getMarginEnd() != width) {
             root.setMarginEnd(width);
@@ -1256,13 +1261,53 @@ public class MobilePlaybackActivity extends MobileActivity
         }
     }
 
-    /** Fades what is written on the page (both columns), for the morphs. */
+    /**
+     * The comments open over the side column where there is one, {@code width} px wide, like
+     * YouTube's: the video and its page stay in view. Without one (0) they open over the page.
+     * Moved like Up next, so open comments stay open and keep their place when the screen turns.
+     */
+    private void placeComments(int width) {
+        if (mCommentsFrame == null || mWatchScroll == null) {
+            return;
+        }
+        boolean side = width > 0;
+        // Beside: right above the column, so still under the video on its way to the mini player.
+        View under = side ? mWatchSide : mWatchScroll;
+        ViewGroup to = (ViewGroup) under.getParent();
+        if (mCommentsFrame.getParent() != to) {
+            ((ViewGroup) mCommentsFrame.getParent()).removeView(mCommentsFrame);
+            to.addView(mCommentsFrame, to.indexOfChild(under) + 1, new FrameLayout.LayoutParams(
+                    side ? width : ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END));
+        } else if (side && mCommentsFrame.getLayoutParams().width != width) {
+            mCommentsFrame.getLayoutParams().width = width;
+            mCommentsFrame.requestLayout();
+        }
+        updateCommentsCover();
+    }
+
+    /** What the open comments cover is kept from TalkBack (the video stays reachable). */
+    private void updateCommentsCover() {
+        for (View page : new View[] {mWatchScroll, mWatchSide}) {
+            if (page != null) {
+                page.setImportantForAccessibility(mCommentsShown && (page == mWatchSide) == mSideColumn
+                        ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                        : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+            }
+        }
+    }
+
+    /**
+     * Fades what is written on the page (both columns), for the morphs. What open comments cover is
+     * gone from the start, or it would show through them as they fade.
+     */
     private void setPageContentAlpha(float alpha) {
+        float covered = mCommentsShown && alpha < 1f ? 0f : alpha;
         if (mWatchContent != null) {
-            mWatchContent.setAlpha(alpha);
+            mWatchContent.setAlpha(mSideColumn ? alpha : covered);
         }
         if (mWatchSideContent != null) {
-            mWatchSideContent.setAlpha(alpha);
+            mWatchSideContent.setAlpha(mSideColumn ? covered : alpha);
         }
     }
 
@@ -8029,12 +8074,8 @@ public class MobilePlaybackActivity extends MobileActivity
 
         @Override
         public void onCommentsPanelShown(boolean shown) {
-            // The page under the panel is covered: keep TalkBack off it (the video stays reachable).
-            if (mWatchScroll != null) {
-                mWatchScroll.setImportantForAccessibility(shown
-                        ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-                        : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
-            }
+            mCommentsShown = shown;
+            updateCommentsCover();
         }
     };
 
