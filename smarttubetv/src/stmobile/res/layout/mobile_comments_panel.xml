@@ -2,6 +2,7 @@
 <!--
   NEWTUBE(comments-panel): the comments panel (CommentsPanel + CommentsPanelLayout). It covers
   only the watch page under the video, so the video keeps playing and stays usable while you read.
+  On a tablet on its side it covers the Up next column instead (MobilePlaybackActivity.placeComments).
   INVISIBLE while closed: laid out, so it opens on the frame after the tap, but it neither draws nor
   takes touches.
 

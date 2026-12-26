@@ -26,7 +26,8 @@ import com.newtube.mobile.ui.common.Haptics;
 
 /**
  * NEWTUBE(comments-panel): the comments panel's frame - a scrim and a sheet covering the watch page
- * under the video - and all of its motion. Opens with Material's emphasized decelerate (300ms) and
+ * under the video (on a large screen on its side, the column beside it:
+ * {@code MobilePlaybackActivity.placeComments}) - and all of its motion. Opens with Material's emphasized decelerate (300ms) and
  * closes with emphasized accelerate (200ms, the scrim over 250ms). The sheet follows a finger that
  * drags its header, or pulls down a list that is already at its top (nested scrolling); released
  * past a quarter of its height or on a downward flick it leaves, otherwise it settles back (250ms,
