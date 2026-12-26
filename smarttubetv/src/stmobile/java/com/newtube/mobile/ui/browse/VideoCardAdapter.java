@@ -21,6 +21,7 @@ import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.DecodeFormat;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.newtube.mobile.ui.common.ChannelAvatars;
+import com.newtube.mobile.ui.common.MissingCardDetails;
 import com.newtube.mobile.ui.playback.PlayerTransitionBridge;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
@@ -58,6 +59,7 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
     private OnVideoClickListener mChannelClickListener;
     /** Held here; ChannelAvatars holds it weakly, so it goes away with this adapter. */
     private final ChannelAvatars.Listener mAvatarListener = this::onAvatarsChanged;
+    private final MissingCardDetails.Listener mDetailsListener = this::onCardDetails;
 
     public VideoCardAdapter(OnVideoClickListener clickListener) {
         this(clickListener, null);
@@ -67,6 +69,18 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         super(DIFF_CALLBACK);
         mClickListener = clickListener;
         mLongClickListener = longClickListener;
+        MissingCardDetails.addListener(mDetailsListener);
+    }
+
+    /** NEWTUBE(card-details): the title a card came without has arrived; its bind fills it in. */
+    private void onCardDetails(String videoId) {
+        java.util.List<Video> current = getCurrentList();
+        for (int i = 0; i < current.size(); i++) {
+            Video video = current.get(i);
+            if (videoId.equals(video.videoId) && MissingCardDetails.isMissing(video)) {
+                notifyItemChanged(i, PAYLOAD_SYNC);
+            }
+        }
     }
 
     private static final DiffUtil.ItemCallback<Video> DIFF_CALLBACK = new DiffUtil.ItemCallback<Video>() {
@@ -255,6 +269,7 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         public void bind(Video video, OnVideoLongClickListener longClickListener) {
             mVideo = video;
             Context context = itemView.getContext();
+            MissingCardDetails.fill(context, video); // NEWTUBE(card-details)
 
             itemView.setOnLongClickListener(v ->
                     mVideo != null && longClickListener != null && longClickListener.onVideoLongClick(mVideo));
@@ -296,6 +311,7 @@ public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder
         void bindPartial(Video video) {
             mVideo = video;
             Context context = itemView.getContext();
+            MissingCardDetails.fill(context, video); // NEWTUBE(card-details)
 
             mTitle.setText(video.getTitle());
             CharSequence meta = video.getSecondTitle();

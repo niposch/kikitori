@@ -1,3 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="mobile_card_views">%1$s Aufrufe</string>
 </resources>

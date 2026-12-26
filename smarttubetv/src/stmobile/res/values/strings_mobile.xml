@@ -290,6 +290,8 @@
     <string name="subscribed_to_channel">Subscribed</string>
     <string name="unsubscribed_from_channel">Unsubscribed</string>
     <string name="mobile_player_settings">Settings</string>
+    <!-- On a video card: a view count, already shortened, such as "10K views" -->
+    <string name="mobile_card_views">%1$s views</string>
     <string name="mobile_more_options_for">More options for %1$s</string>
     <!-- NEWTUBE(feed-avatars): a Home/Subscriptions card's channel avatar, for TalkBack. -->
     <string name="mobile_card_go_to_channel">Go to channel %1$s</string>
