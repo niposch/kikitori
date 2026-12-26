@@ -17,10 +17,12 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.ConscryptMode;
 
 /** Cards that YouTube's home feed sends without a title. */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 34, application = Application.class, qualifiers = "en")
+@Config(sdk = 28, manifest = Config.NONE, application = Application.class)
+@ConscryptMode(ConscryptMode.Mode.OFF)
 public class MissingCardDetailsTest {
     private static final long DAY_MS = 24L * 60 * 60 * 1000;
     /** 2026-12-17T17:00:08Z, the answer's publishDate. */
