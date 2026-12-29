@@ -16,17 +16,20 @@ import android.widget.TextView
 /**
  * The first start, in two steps: the languages, then what a tapped word is looked up in: Yomitori if
  * it's there, else that or dictionaries of Kikitori's own, whichever is picked. The
- * second looks again each time it's in front, as what's missing is put right on another screen.
+ * second looks again each time it's in front, as what's missing is put right on another screen. It
+ * also comes alone, when nothing looks words up any more or yet, as after Yomitori was uninstalled.
  */
 class FirstStartActivity : PageActivity() {
     private val settings by lazy { Settings(this) }
     private var step = 0
+    /** Only what words are looked up in */
+    private val alone get() = intent.getBooleanExtra(ALONE, false)
     private var asked = 0 // tells an answer of Yomitori's from an older one's
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         settings.started = true
-        step = savedInstanceState?.getInt(STEP) ?: 0
+        step = savedInstanceState?.getInt(STEP) ?: if (alone) 1 else 0
     }
 
     override fun onResume() {
@@ -46,7 +49,7 @@ class FirstStartActivity : PageActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (step > 0) go(0) else @Suppress("DEPRECATION") super.onBackPressed()
+        if (step > 0 && !alone) go(0) else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
     private fun go(to: Int) {
@@ -95,11 +98,16 @@ class FirstStartActivity : PageActivity() {
 
     /** Nothing looks words up yet: Kikitori's own dictionaries, or Yomitori */
     private fun chooseDictionaries(languages: List<String>) {
-        start(getString(R.string.dictionaries_choose))
-        text(getString(R.string.dictionaries_choose_text))
-        button(R.string.dictionaries_here, main = true) { Dictionaries.manageHere(this, settings, languages) }
-        button(R.string.immersion_get_yomitori, main = false) { Updates.openYomitori(this, null) }
+        val gone = Dictionaries.gone(this)
+        start(getString(if (gone) R.string.dictionaries_gone else R.string.dictionaries_choose))
+        text(getString(if (gone) UpdateDialog.goneText(this) else R.string.first_choose_text), size = 16f, top = 8)
+        if (gone) way(R.string.first_alone, R.string.first_alone_gone, R.string.dictionaries_gone_download, main = true) {
+            // Asked already: the same ones, without another question
+            if (Dictionaries.remembers(this)) { Dictionaries.downloadSame(this); show() } else Dictionaries.manageHere(this, settings, languages)
+        } else way(R.string.first_alone, R.string.first_alone_text, R.string.dictionaries_here, main = true) { Dictionaries.manageHere(this, settings, languages) }
+        way(R.string.first_with, R.string.first_with_text, if (gone) R.string.dictionaries_gone_again else R.string.immersion_get_yomitori, main = false) { Updates.openYomitori(this, null) }
         button(R.string.immersion_not_now, main = false) { finishSetup() }
+        text(getString(R.string.first_later), size = 14f, top = 8)
     }
 
     /** [again]: what's on the page stays until there's an answer */
@@ -121,12 +129,20 @@ class FirstStartActivity : PageActivity() {
                     val without = languages.filter { dictionaries[it] == Yomitori.Dictionary.MISSING }
                     val names = without.joinToString(", ", transform = Settings::nameOf)
                     if (yomitori.own) missing(R.string.first_empty_here, getString(R.string.first_empty_here_text, names), R.string.first_choose_dictionaries) { Dictionaries.manageHere(this, settings, without) }
-                    else missing(R.string.first_empty, getString(R.string.first_empty_text, names), R.string.first_open_yomitori) { Lookup.setUp(this, yomitori, without, settings.translation) }
+                    else {
+                        start(getString(R.string.first_empty))
+                        text(getString(R.string.first_found), size = 16f, top = 8)
+                        way(R.string.first_with, R.string.first_empty_with, R.string.first_open_yomitori, main = true) { Lookup.setUp(this, yomitori, without, settings.translation) }
+                        way(R.string.first_alone, R.string.first_alone_text, R.string.dictionaries_here, main = false) { Dictionaries.manageHere(this, settings, languages) }
+                        button(R.string.immersion_not_now, main = false) { finishSetup() }
+                    }
                 } else {
                     start(getString(if (yomitori.own) R.string.first_ready_here else if (dictionaries.values.all { it == Yomitori.Dictionary.THERE }) R.string.first_ready else R.string.first_installed))
+                    if (!yomitori.own) text(getString(R.string.first_found_ready))
                     text(getString(R.string.first_try))
                     for (language in languages.take(MOST_SENTENCES)) sentence(yomitori, language)
                     button(R.string.immersion_done, main = true) { finishSetup() }
+                    if (!yomitori.own && Yomitori.own(this) != null) button(R.string.first_alone_instead, main = false) { DictionariesActivity.open(this) }
                 }
             }
         }
@@ -168,13 +184,13 @@ class FirstStartActivity : PageActivity() {
     private fun finishSetup() {
         Dictionaries.asked(this)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), LAST)
         else finish()
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) = finish()
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) { if (requestCode == LAST) finish() }
 
-    private fun start(title: String) = start(title, above = getString(R.string.first_step, step + 1, 2))
+    private fun start(title: String) = start(title, above = if (alone) null else getString(R.string.first_step, step + 1, 2))
 
     /** A card with a language to pick, among all but [without] */
     private fun choice(label: Int, now: String?, without: String? = null, set: (String) -> Unit) {
@@ -209,10 +225,13 @@ class FirstStartActivity : PageActivity() {
 
     internal companion object {
         private const val STEP = "step"
+        private const val ALONE = "alone"
+        private const val LAST = 71
         private const val MOST_SENTENCES = 3
         private const val AGAIN_MS = 2000L
 
-        fun open(activity: Activity) = activity.startActivity(Intent(activity as Context, FirstStartActivity::class.java))
+        /** With [dictionaries], it only asks what words are looked up in */
+        fun open(activity: Activity, dictionaries: Boolean = false) = activity.startActivity(Intent(activity as Context, FirstStartActivity::class.java).putExtra(ALONE, dictionaries))
 
         /** "I study the language every day", or nearly */
         val SENTENCES = mapOf(

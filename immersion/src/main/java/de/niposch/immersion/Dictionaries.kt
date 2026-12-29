@@ -57,6 +57,11 @@ internal object Dictionaries {
         thread(name = "dictionaries") {
             val now = notice(app)
             val settings = Settings(app)
+            when (Yomitori.inUse(app)?.own) {
+                true -> settings.withYomitori = false
+                false -> settings.withYomitori = true
+                null -> Unit
+            }
             if (now.name != settings.noticed) main.post {
                 // It counts as said only if it was seen: a video may have been opened in the meantime
                 val inFront = (activity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) ?: !activity.isFinishing
@@ -76,7 +81,8 @@ internal object Dictionaries {
         when (notice) {
             Notice.NOTHING -> Unit
             // The first start wasn't gone through
-            Notice.NONE -> if (!Settings(activity).learningPicked) FirstStartActivity.open(activity) else UpdateDialog.show(activity, null, {}, Settings(activity).learned.firstOrNull { it in Yomitori.NEWEST_KNOWS } ?: return)
+            Notice.NONE -> if (!Settings(activity).learningPicked) FirstStartActivity.open(activity)
+                else if (Settings(activity).learned.any { it in Yomitori.NEWEST_KNOWS }) FirstStartActivity.open(activity, dictionaries = true)
             Notice.BOTH -> AlertDialog.Builder(activity)
                 .setTitle(R.string.dictionaries_both)
                 .setMessage(R.string.dictionaries_both_text)
@@ -93,11 +99,14 @@ internal object Dictionaries {
     /** Whether Yomitori was shared and is gone, so that Kikitori has its settings, and knows which dictionaries it had */
     fun remembers(context: Context) = Yomitori.own(context) != null && Sharing.wanted(context).isNotEmpty() && Yomitori.installed(context) == null && !Yomitori.ownSetUp(context)
 
+    /** Whether words went to Yomitori until it was uninstalled */
+    fun gone(context: Context) = Yomitori.own(context) != null && Yomitori.installed(context) == null && !Yomitori.ownSetUp(context) && (Settings(context).withYomitori || Sharing.wanted(context).isNotEmpty())
+
     fun downloadSame(activity: Activity) {
         separate(activity)
         DownloadsActivity.askToNotify(activity)
         Downloads.start(activity, Sharing.wanted(activity))
-        if (activity !is DictionariesActivity) DictionariesActivity.open(activity)
+        if (activity !is PageActivity) DictionariesActivity.open(activity)
     }
 
     /** Kikitori gets dictionaries of its own for [languages]: the same as Yomitori had, if it was uninstalled, or those picked */
@@ -127,13 +136,20 @@ internal object Dictionaries {
     }
 
     /** Which it is, in a few words */
-    fun summary(context: Context): String = context.getString(
-        when (Yomitori.inUse(context)?.own) {
-            true -> R.string.dictionaries_separate
-            false -> R.string.dictionaries_shared
-            null -> R.string.dictionaries_none
-        }
-    )
+    fun mode(context: Context) = when (Yomitori.inUse(context)?.own) {
+        true -> R.string.dictionaries_separate
+        false -> R.string.dictionaries_shared
+        null -> R.string.dictionaries_none
+    }
+
+    /** What that means, in a sentence */
+    fun about(context: Context) = when (Yomitori.inUse(context)?.own) {
+        true -> R.string.dictionaries_separate_now
+        false -> R.string.dictionaries_shared_now
+        null -> if (gone(context)) R.string.dictionaries_gone_now else R.string.dictionaries_none_now
+    }
+
+    fun summary(context: Context): String = context.getString(R.string.dictionaries_summary, context.getString(mode(context)), context.getString(about(context)))
 }
 
 /**
@@ -180,8 +196,9 @@ class DictionariesActivity : PageActivity() {
     }
 
     private fun show(found: Found?) {
-        start(getString(R.string.dictionaries_title), above = null)
         val inUse = Yomitori.inUse(this)
+        // The mode is what this page is about, so it's the title
+        start(getString(when (inUse?.own) { true -> R.string.dictionaries_separate_title; false -> R.string.dictionaries_shared_title; null -> R.string.dictionaries_title }), above = getString(R.string.dictionaries_title).takeIf { inUse != null })
         val installed = yomitori
         val own = Yomitori.own(this)
         text(getString(if (inUse == null) R.string.dictionaries_none_text else R.string.dictionaries_text), size = 16f, top = 8)
@@ -242,6 +259,7 @@ class DictionariesActivity : PageActivity() {
                 setTextColor(color)
                 setPadding(dp(32), dp(4), 0, 0)
             })
+            if (on) line(getString(R.string.dictionaries_in_use), colors.blue)
             line(about, colors.sub)
             if (has != null) line(has, colors.ink)
             setOnClickListener { pick() }

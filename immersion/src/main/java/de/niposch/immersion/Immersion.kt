@@ -83,7 +83,7 @@ object Immersion {
     fun tap(output: AudioSink?): AudioSink? = output?.let { TappedAudioSink(it) { playing -> sink = playing } }
 
     @JvmStatic
-    fun showSettings(activity: Activity) = ImmersionMenu.show(activity, Settings(activity), null)
+    fun showSettings(activity: Activity) = ImmersionActivity.open(activity)
 
     /** Whether the first start is still to come, which then asks for what the app would */
     @JvmStatic

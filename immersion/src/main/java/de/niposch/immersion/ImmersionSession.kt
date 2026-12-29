@@ -73,6 +73,7 @@ internal class ImmersionSession(
     private var lookedUpWhilePlaying = false
     private var lookedUpFrom: Long? = null // where the line begins that was being said then
     private var lookedUpFrame: Bitmap? = null // what the video showed then
+    private var inSettings = false // to play on when back from them
     private var away = false // in the dictionary, to play on when back
     private var catchUp: CatchUp? = null
 
@@ -181,6 +182,7 @@ internal class ImmersionSession(
     fun close() {
         generation++
         generation++
+        ImmersionActivity.over = null
         endCatchUp(cancelled = true)
         slowDown()
         main.removeCallbacksAndMessages(null)
@@ -677,7 +679,8 @@ internal class ImmersionSession(
                 lookedUpFrom?.let(::seek) // the line again from its start, with the word now known
                 player.play()
             }
-        }
+        } else if (inSettings) player.play()
+        inSettings = false
         place()
         stayAwake()
     }
@@ -899,17 +902,22 @@ internal class ImmersionSession(
 
     // ---- Settings ----
 
-    fun showMenu() = ImmersionMenu.show(activity, settings, video?.videoId, after.takeIf { track != null }, ::goOnWith, languages, language, onLanguage = {
-        language = it
-        load()
-    }, onLanguages = ::load, onLook = {
-        setModes()
-        place()
-    }, onOffset = {
-        offset = settings.offset(video?.videoId.orEmpty())
-        follower.reset()
-        panels.forEach { it.showLines() }
-    })
+    /** On a page of its own: the video waits, and goes on when it's back */
+    fun showMenu() {
+        inSettings = player.playWhenReady
+        player.pause()
+        ImmersionActivity.open(activity, PlayerSettings(video?.videoId, { after.takeIf { track != null } }, ::goOnWith, { languages }, { language }, onLanguage = {
+            language = it
+            load()
+        }, onLanguages = ::load, onLook = {
+            setModes()
+            place()
+        }, onOffset = {
+            offset = settings.offset(video?.videoId.orEmpty())
+            follower.reset()
+            panels.forEach { it.showLines() }
+        }))
+    }
 
     companion object {
         const val TAG = "Immersion"
