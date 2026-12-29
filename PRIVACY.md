@@ -1,6 +1,6 @@
 # Privacy Policy for Kikitori
 
-**Last updated:** December 23, 2026
+**Last updated:** December 29, 2026
 
 This Privacy Policy applies to **Kikitori**, an open-source app for learning
 languages from YouTube videos on Android (package ID `de.niposch.kikitori`).
@@ -62,15 +62,29 @@ like any web request it exposes your IP address to GitHub, but it sends no
 account data or personal identifiers, and no data goes to the developer. You can
 turn the automatic checks off in Settings → About.
 
-## 6. Dictionary apps
+## 6. Dictionaries
 
-When you tap a word in a subtitle, Kikitori hands it to a dictionary app on the
-same device. Yomitori (`de.niposch.yomitori`) gets the subtitle line, the video's
+Kikitori can look words up itself, on the device. If you set that up, it downloads
+the dictionaries you pick from where they are published, and looks on GitHub about
+once a day for newer grammar texts. For example sentences and recordings it asks
+Immersion Kit, Tatoeba and JapanesePod101 about the single word you looked up; you
+can turn that off in the dictionary's settings under Anki and Audio. Cards go to
+AnkiDroid on the same device, or to Anki on a computer if you set that up. Online
+translation services get text only if you set one up.
+
+Otherwise, when you tap a word in a subtitle, Kikitori hands it to a dictionary app
+on the same device. Yomitori (`de.niposch.yomitori`) gets the subtitle line, the video's
 title, link and position, the picture on screen and the sound of that line, for a
 flashcard. Any other dictionary app you choose gets only the word. If YouTube doesn't give
 a translation, the subtitles go to Yomitori too, which translates them on the
 device. What that app
-does with it is up to that app and its own policy. Kikitori keeps the last few
+does with it is up to that app and its own policy.
+
+If Yomitori and Kikitori are both installed, they can share dictionaries, settings,
+the Anki setup and the history of words looked up. That stays on the device, and
+each checks by its signature that the other is genuine.
+
+Kikitori keeps the last few
 seconds of sound in memory for this, and doesn't record the microphone.
 
 ## 7. No profiling, no advertising, no monetization

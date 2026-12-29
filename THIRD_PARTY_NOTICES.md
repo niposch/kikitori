@@ -13,6 +13,9 @@ the required attributions and license notices. NewTube itself is MIT-licensed
 | Part | License |
 |---|---|
 | Kikitori's own part, and the app as a whole (© niposch) | [GPL-3.0-or-later](LICENSE) |
+| Yomitori, whose lookup is a part of the app: based on [Hiroi](https://github.com/kvth/hiroi), © Kevin Thomas, changes © niposch. The dictionaries' data, word lists and code of others in it are in [its credits](yomitori/docs/credits.md) | GPL-3.0-or-later, and those in the credits |
+| [Sudachi](https://github.com/WorksApplications/Sudachi), © Works Applications, changed: `MMap` written anew, the command line left out; with jdartsclone | Apache-2.0 |
+| javax.json (GlassFish), © Oracle | CDDL-1.1 or GPL-2.0 with the Classpath exception |
 | NewTube and SmartTube with MediaServiceCore and SharedModules (© yuliskov and contributors) | [MIT](LICENSE-MIT) |
 | The proof-of-origin tokens in MediaServiceCore (`potokennp2`, `po_token.html`): largely from [NewPipe](https://github.com/TeamNewPipe/NewPipe), © Team NewPipe | GPL-3.0-or-later |
 | `Proxy.java` in `common/`: from OpenJDK, © Oracle | GPL-2.0 with the Classpath exception |
@@ -70,6 +73,7 @@ separately from their code, and NewTube uses it under those terms:
 
 ## Submodules
 
+- **Yomitori** (`yomitori/`) — **GPL-3.0-or-later**. See [its credits](yomitori/docs/credits.md).
 - **MediaServiceCore** and **SharedModules** — © yuliskov, **MIT** (same license
   as SmartTube). NewTube uses its own forks of these repositories.
   - SharedModules bundles **j2v8** (© EclipseSource, **Eclipse Public License

@@ -18,7 +18,7 @@ NewTube for learning a language from videos, and the sister app of Yomitori, the
 
 **Studying.** At the transcript's foot are the player's buttons, and on either side of them one that switches through what comes after a line (play on, pause, repeat it) and one for the translation (blurred until tapped, shown, off). ⋯, or the bird held, has both too, and the rest: the languages, whether the time between lines is played, fast (2×) or skipped, the text size and the timing of this video's lines.
 
-**Before a video.** A third tab, *Get ready*, is there when Yomitori can say what words and grammar are in the lines (Japanese from 6.8.0 on, the other languages from 6.9.0 on). Opening it pauses the video and shows words and constructions that may be new, the most helpful first, each with a line to hear: ten words and five constructions, and up to a hundred of each below.
+**Before a video.** A third tab, *Get ready*, is there when Yomitori, or Kikitori's own dictionary, can say what words and grammar are in the lines (Yomitori from 6.8.0 on for Japanese, from 6.9.0 on for the other languages). Opening it pauses the video and shows words and constructions that may be new, the most helpful first, each with a line to hear: ten words and five constructions, and up to a hundred of each below.
 - Which words: not those with studied cards in Anki, nor, without a card, the most common ones (1,500, or 500 if there's Anki to go by). Of the rest, those said most in this video, then the more common ones. The numbers are in `GetReady`.
 - Which grammar: for Japanese N4 to N1 and for Chinese HSK 2 to 6, the middle levels first. Korean has its verb endings, and the other languages the tenses past the basics (the Spanish subjunctive), without levels.
 - ✓ says it's known: it goes, also before other videos, and the next one takes its place.
@@ -99,7 +99,9 @@ The updater is NewTube's (`AppUpdates`, `MobileUpdateActivity`), pointed at this
 
 ## Kikitori and Yomitori
 
-Yomitori's `docs/lookup-intent.md` has the intent a lookup is sent with, and its version. `Yomitori.kt` has the versions this app can send, `NEWEST` and `OLDEST`:
+[dictionaries.md](dictionaries.md) says when Kikitori asks Yomitori and when it looks words up itself.
+
+Yomitori's `docs/lookup-intent.md` has the intent a lookup is sent with, and its version. `Yomitori.kt` has the versions this app can send, `NEWEST` and `OLDEST`, which come from Yomitori's source:
 
 - Yomitori says in its manifest which versions it knows. The lookup goes out in the newest one both know.
 - With none in common, a dialog says which app is too old, and its button opens that app's update page: the activity for `de.niposch.action.CHECK_UPDATE`, which both have.
@@ -122,4 +124,5 @@ After a breaking change, keep sending the old version too for a while (`OLDEST` 
 | `Lookup` | The intent to Yomitori (its `docs/lookup-intent.md`) and the provider for the files |
 | `Yomitori` | The Yomitori installed, and whether it and this app understand each other |
 | `FirstStartActivity` | The first start's two steps |
+| `Dictionaries`, `DictionariesActivity` | Whether Yomitori's dictionaries are used or Kikitori's own ([dictionaries.md](dictionaries.md)) |
 | `Updates` | The dialog when they don't, and the ways to a newer version of either |

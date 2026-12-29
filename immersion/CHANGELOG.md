@@ -4,7 +4,11 @@ Kikitori's own versions. What it takes over from NewTube is in [NewTube's change
 
 ## Unreleased
 
-- **Get ready** is there for every language, not only Japanese. It needs Yomitori 6.9.0
+- **Kikitori works by itself**: it can download the dictionaries, look words up and make Anki cards without Yomitori (from Android 11 on). At the first start, or when you tap a word, it asks whether to set them up in Kikitori or to get Yomitori
+- **With Yomitori, both share the same dictionaries, settings and Anki setup**, whichever you had first, with no second download. *Settings → Immersion → Dictionaries and Anki* shows which it is, and lets Kikitori manage its own instead
+- If Yomitori is uninstalled, Kikitori keeps the settings and Anki setup and offers to download the same dictionaries
+- The app is bigger, as the dictionary is a part of it
+- **Get ready** is there for every language, not only Japanese. It needs Yomitori 6.9.0, or Kikitori's own dictionaries
 
 ## 1.3.1
 
