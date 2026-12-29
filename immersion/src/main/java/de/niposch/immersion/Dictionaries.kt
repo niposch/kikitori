@@ -32,7 +32,7 @@ internal object Dictionaries {
         BOTH,
     }
 
-    private val main = Handler(Looper.getMainLooper())
+    private val main by lazy { Handler(Looper.getMainLooper()) }
     private var mirroring = false
 
     fun notice(shared: Boolean?, installed: Boolean, inUse: Boolean) = when {
@@ -68,7 +68,8 @@ internal object Dictionaries {
     private fun tell(activity: Activity, notice: Notice) {
         when (notice) {
             Notice.NOTHING -> Unit
-            Notice.NONE -> UpdateDialog.show(activity, null, {}, Settings(activity).learned.firstOrNull { it in Yomitori.NEWEST_KNOWS } ?: return)
+            // The first start wasn't gone through
+            Notice.NONE -> if (!Settings(activity).learningPicked) FirstStartActivity.open(activity) else UpdateDialog.show(activity, null, {}, Settings(activity).learned.firstOrNull { it in Yomitori.NEWEST_KNOWS } ?: return)
             Notice.BOTH -> AlertDialog.Builder(activity)
                 .setTitle(R.string.dictionaries_both)
                 .setMessage(R.string.dictionaries_both_text)
@@ -78,19 +79,23 @@ internal object Dictionaries {
         }
     }
 
+    /** Whether Yomitori was shared and is gone, so that Kikitori has its settings, and knows which dictionaries it had */
+    fun remembers(context: Context) = Yomitori.own(context) != null && Sharing.wanted(context).isNotEmpty() && Yomitori.installed(context) == null && !Yomitori.ownSetUp(context)
+
+    fun downloadSame(activity: Activity) {
+        separate(activity)
+        DownloadsActivity.askToNotify(activity)
+        Downloads.start(activity, Sharing.wanted(activity))
+        if (activity !is DictionariesActivity) DictionariesActivity.open(activity)
+    }
+
     /** Kikitori gets dictionaries of its own for [languages]: the same as Yomitori had, if it was uninstalled, or those picked */
     fun manageHere(activity: Activity, settings: Settings, languages: List<String>) {
-        val wanted = Sharing.wanted(activity)
-        if (wanted.isEmpty() || Yomitori.ownSetUp(activity) || Yomitori.installed(activity) != null) return choose(activity, settings, languages)
+        if (!remembers(activity)) return choose(activity, settings, languages)
         AlertDialog.Builder(activity)
             .setTitle(R.string.dictionaries_same)
             .setMessage(R.string.dictionaries_same_text)
-            .setPositiveButton(R.string.dictionaries_same_download) { _, _ ->
-                separate(activity)
-                DownloadsActivity.askToNotify(activity)
-                Downloads.start(activity, wanted)
-                DictionariesActivity.open(activity)
-            }
+            .setPositiveButton(R.string.dictionaries_same_download) { _, _ -> downloadSame(activity) }
             .setNegativeButton(R.string.dictionaries_same_choose) { _, _ -> choose(activity, settings, languages) }
             .showRounded(activity)
     }

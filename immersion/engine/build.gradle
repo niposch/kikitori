@@ -29,6 +29,11 @@ abstract class YomitoriResources extends DefaultTask {
     @PathSensitive(PathSensitivity.RELATIVE)
     abstract ConfigurableFileCollection getOthers()
 
+    /** The bird on the pages is Kikitori's */
+    @InputFile
+    @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getBird()
+
     @OutputDirectory
     abstract DirectoryProperty getOutput()
 
@@ -58,6 +63,7 @@ abstract class YomitoriResources extends DefaultTask {
             def target = new File(root, "${file.parentFile.name}/yomitori_${file.name}")
             if (file.parentFile.name.tokenize('-')[0] != 'values') target = new File(root, "${file.parentFile.name}/${file.name}")
             target.parentFile.mkdirs()
+            if (name == 'bird') { target.setText(bird.get().asFile.getText('UTF-8').replace('@color/kikitori_wire', '@color/look_wire'), 'UTF-8'); return }
             if (file.name != 'strings.xml') { target.bytes = file.bytes; return }
             target.setText(file.getText('UTF-8').replaceAll(/(?s)<(string|plurals)\s[^>]*?name="(\w+)"[^>]*>.*?<\/\1>/) { all, tag, key ->
                 key in OWN ? '' : key ==~ ABOUT_YOMITORI ? all : all.replace('Yomitori', 'Kikitori')
@@ -139,6 +145,7 @@ androidComponents {
     onVariants(selector().all()) { variant ->
         def resources = tasks.register("yomitori${variant.name.capitalize()}Resources", YomitoriResources) {
             source = new File(yomitori, 'app/src/main/res')
+            bird = rootProject.file('immersion/src/main/res/drawable/kikitori_bird.xml')
             others.from(fileTree(rootDir) { include 'smarttubetv/src/main/res/**', 'smarttubetv/src/stmobile/res/**', 'common/src/main/res/**', 'immersion/src/main/res/**', 'immersion/app-res/**', 'filepicker-lib/src/main/res/**', 'SharedModules/*/src/main/res/**', 'MediaServiceCore/*/src/main/res/**' })
         }
         variant.sources.res?.addGeneratedSourceDirectory(resources) { it.output }

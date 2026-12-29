@@ -56,10 +56,11 @@ internal object UpdateDialog {
             return
         }
         if (yomitori == null && Yomitori.own(activity) != null) {
+            val gone = Dictionaries.remembers(activity)
             AlertDialog.Builder(activity)
-                .setTitle(R.string.dictionaries_choose)
-                .setMessage(R.string.dictionaries_choose_text)
-                .setPositiveButton(R.string.dictionaries_here) { _, _ -> Settings(activity).let { settings -> Dictionaries.manageHere(activity, settings, settings.learned.filter { it in Yomitori.NEWEST_KNOWS }) } }
+                .setTitle(if (gone) R.string.dictionaries_gone else R.string.dictionaries_choose)
+                .setMessage(if (gone) R.string.dictionaries_gone_text else R.string.dictionaries_choose_text)
+                .setPositiveButton(if (gone) R.string.dictionaries_gone_download else R.string.dictionaries_here) { _, _ -> if (gone) Dictionaries.downloadSame(activity) else Settings(activity).let { settings -> Dictionaries.manageHere(activity, settings, settings.learned.filter { it in Yomitori.NEWEST_KNOWS }) } }
                 .setNegativeButton(R.string.immersion_get_yomitori) { _, _ -> Updates.openYomitori(activity, null) }
                 .setNeutralButton(R.string.immersion_not_now) { _, _ -> onStay() }
                 .setOnCancelListener { onStay() }

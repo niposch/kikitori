@@ -115,6 +115,9 @@
     <string name="dictionaries_both_text">Kikitori has its own dictionaries and Anki setup. The two apps can share one instead, which saves storage and setting up twice.</string>
     <string name="dictionaries_share">Share them</string>
     <string name="dictionaries_keep_separate">Keep separate</string>
+    <string name="dictionaries_gone">Yomitori was uninstalled</string>
+    <string name="dictionaries_gone_text">Kikitori used its dictionaries. It still has the settings and Anki setup, and can download the same dictionaries to go on by itself.</string>
+    <string name="dictionaries_gone_download">Go on in Kikitori</string>
     <string name="dictionaries_same">Download the same dictionaries?</string>
     <string name="dictionaries_same_text">Yomitori is gone, but Kikitori remembers its dictionaries, settings and Anki setup, and can go on with them by itself.</string>
     <string name="dictionaries_same_download">Download</string>
