@@ -193,7 +193,7 @@ class DictionariesActivity : PageActivity() {
             false -> {
                 button(R.string.first_open_yomitori, main = true) { packageManager.getLaunchIntentForPackage(inUse.component.packageName)?.let(::startActivity) }
                 val left = found?.here?.takeIf { it.titles.isNotEmpty() }
-                if (left != null) button(R.string.dictionaries_delete, main = false) { offerToDelete(left, found.theirs) }
+                if (left != null) button(R.string.dictionaries_delete_offer, main = false) { offerToDelete(left, found.theirs) }
             }
             null -> Unit
         }
