@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's own name wins over it -->
+    <string name="app_name">Kikitori</string>
+    <string name="engine_settings">Dictionaries and Anki</string>
+</resources>

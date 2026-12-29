@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The parts of Yomitori that are in Kikitori: looking words up, its settings, downloads and Anki. Nothing here
+     answers other apps, but for the hand-over to Yomitori. No scanner, camera, updates or launcher icon -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <queries>
+        <package android:name="com.ichi2.anki" />
+        <!-- Yomitori itself, to take over from it and hand over to it -->
+        <package android:name="de.niposch.yomitori" />
+        <package android:name="de.niposch.yomitori.debug" />
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT" />
+            <data android:mimeType="text/plain" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="text/plain" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TRANSLATE" />
+        </intent>
+    </queries>
+
+    <application>
+        <provider
+            android:name="de.niposch.yomitori.anki.AnkiMediaProvider"
+            android:authorities="${applicationId}.ankimedia"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+        <provider
+            android:name="de.niposch.yomitori.share.SentFileProvider"
+            android:authorities="${applicationId}.sent"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+        <provider
+            android:name="de.niposch.yomitori.LookUpStatusProvider"
+            android:authorities="${applicationId}.status"
+            android:exported="false" />
+        <!-- Its dictionaries and settings, for Yomitori to take over; HandOver says who may -->
+        <provider
+            android:name="de.niposch.yomitori.handover.HandOverProvider"
+            android:authorities="${applicationId}.handover"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
+        <activity
+            android:name="de.niposch.yomitori.LookUpTextActivity"
+            android:enableOnBackInvokedCallback="false"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity
+            android:name="de.niposch.yomitori.LookupActivity"
+            android:enableOnBackInvokedCallback="false"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Yomitori.Overlay" />
+        <activity
+            android:name="de.niposch.yomitori.MainActivity"
+            android:enableOnBackInvokedCallback="false"
+            android:exported="false"
+            android:label="@string/engine_settings"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Yomitori" />
+        <activity
+            android:name="de.niposch.yomitori.FirstRunActivity"
+            android:enableOnBackInvokedCallback="false"
+            android:exported="false"
+            android:theme="@style/Theme.Yomitori.NoBar" />
+        <activity
+            android:name="de.niposch.yomitori.SearchActivity"
+            android:enableOnBackInvokedCallback="false"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Yomitori.NoBar"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name="de.niposch.yomitori.TranslateActivity"
+            android:enableOnBackInvokedCallback="false"
+            android:exported="false"
+            android:label="@string/translate_label"
+            android:theme="@style/Theme.Yomitori"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name="de.niposch.yomitori.downloads.DownloadsActivity"
+            android:enableOnBackInvokedCallback="false"
+            android:exported="false"
+            android:label="@string/downloads_title"
+            android:theme="@style/Theme.Yomitori" />
+        <service
+            android:name="de.niposch.yomitori.downloads.DownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <activity
+            android:name="de.niposch.yomitori.handover.HandOverActivity"
+            android:enableOnBackInvokedCallback="false"
+            android:exported="false"
+            android:theme="@style/Theme.Yomitori.NoBar" />
+        <activity
+            android:name="de.niposch.yomitori.KanjiActivity"
+            android:enableOnBackInvokedCallback="false"
+            android:exported="false"
+            android:label="@string/kanji_title"
+            android:theme="@style/Theme.Yomitori" />
+        <activity
+            android:name="de.niposch.yomitori.GrammarActivity"
+            android:enableOnBackInvokedCallback="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
+            android:exported="false"
+            android:label="@string/grammar_title"
+            android:theme="@style/Theme.Yomitori"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name="de.niposch.yomitori.anki.ConnectAnkiActivity"
+            android:enableOnBackInvokedCallback="false"
+            android:exported="false"
+            android:label="@string/page_anki"
+            android:theme="@style/Theme.Yomitori.Over" />
+        <activity
+            android:name="de.niposch.yomitori.TemplatesActivity"
+            android:enableOnBackInvokedCallback="false"
+            android:exported="false"
+            android:label="@string/templates_title"
+            android:theme="@style/Theme.Yomitori"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name="de.niposch.yomitori.stats.StatsActivity"
+            android:enableOnBackInvokedCallback="false"
+            android:exported="false"
+            android:label="@string/stats_title"
+            android:theme="@style/Theme.Yomitori" />
+        <activity
+            android:name="de.niposch.yomitori.marks.KnownWordsActivity"
+            android:enableOnBackInvokedCallback="false"
+            android:exported="false"
+            android:theme="@style/Theme.Yomitori" />
+        <activity
+            android:name="de.niposch.yomitori.marks.MarksActivity"
+            android:enableOnBackInvokedCallback="false"
+            android:exported="false"
+            android:label="@string/marks_title"
+            android:theme="@style/Theme.Yomitori"
+            android:windowSoftInputMode="adjustResize" />
+    </application>
+</manifest>

@@ -1,0 +1,164 @@
+// Yomitori's lookup, dictionaries, settings and Anki as a part of Kikitori, so that it works without the
+// Yomitori app. The sources are Yomitori's own, from the submodule; what the part leaves out is in its
+// docs/embedding.md. Nothing in the submodule is changed for this build.
+apply from: gradle.ext.sharedModulesConstants
+apply plugin: 'com.android.library'
+
+def yomitori = rootProject.file('yomitori')
+if (!new File(yomitori, 'app/src/main').isDirectory()) throw new GradleException('The submodule yomitori is missing: git submodule update --init yomitori')
+
+/** Yomitori's version, its changelog's newest */
+def version = (new File(yomitori, 'CHANGELOG.md').text =~ /(?m)^## (\d+)\.(\d+)\.(\d+)\s*$/)[0]
+def versionNumbers = version[1..3]*.toInteger()
+
+/** What Yomitori's own build says of the lookup intent, so that there's one place for it */
+def buildFile = new File(yomitori, 'app/build.gradle.kts').text
+def lookup = { String name -> (buildFile =~ /val $name = (\d+)/)[0][1] }
+
+/**
+ * Yomitori's resources, with the pages saying Kikitori where they mean the app they're in. They're merged with
+ * NewTube's and Kikitori's, where the same name twice would quietly put one's text in the other's
+ * page: that fails the build instead.
+ */
+abstract class YomitoriResources extends DefaultTask {
+    @InputDirectory
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getSource()
+
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getOthers()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutput()
+
+    /** Named after the app that has them, and the app's own here */
+    static final OWN = ['app_name', 'backup_rules', 'data_extraction_rules', 'ic_launcher_foreground', 'ic_launcher_monochrome', 'ic_launcher_background', 'ic_launcher']
+    /** Texts about the other app, Yomitori */
+    static final ABOUT_YOMITORI = ~/handover_.*|sharing_.*|translation_needs_yomitori/
+
+    static Set<String> names(File file) {
+        def folder = file.parentFile.name.tokenize('-')[0]
+        if (folder != 'values') return ["$folder/${file.name.tokenize('.')[0]}".toString()] as Set
+        (file.getText('UTF-8') =~ /<(string|plurals|color|dimen|style|bool|integer|string-array)\s[^>]*?name="([^"]+)"/).collect { "${it[1]}/${it[2]}".toString() } as Set
+    }
+
+    @TaskAction
+    void copy() {
+        def root = output.get().asFile
+        root.deleteDir()
+        def taken = [] as Set
+        others.files.findAll { it.name ==~ /.*\.(xml|png|webp|jpg|ttf)/ }.each { taken += names(it) }
+        def twice = [] as TreeSet
+        source.get().asFileTree.files.each { file ->
+            def name = file.name.tokenize('.')[0]
+            if (name in OWN) return
+            // The two have the same font
+            if (file.parentFile.name != 'font') twice += names(file).findAll { it in taken && it.tokenize('/')[1] !in OWN }
+            def target = new File(root, "${file.parentFile.name}/yomitori_${file.name}")
+            if (file.parentFile.name.tokenize('-')[0] != 'values') target = new File(root, "${file.parentFile.name}/${file.name}")
+            target.parentFile.mkdirs()
+            if (file.name != 'strings.xml') { target.bytes = file.bytes; return }
+            target.setText(file.getText('UTF-8').replaceAll(/(?s)<(string|plurals)\s[^>]*?name="(\w+)"[^>]*>.*?<\/\1>/) { all, tag, key ->
+                key in OWN ? '' : key ==~ ABOUT_YOMITORI ? all : all.replace('Yomitori', 'Kikitori')
+            }, 'UTF-8')
+        }
+        if (twice) throw new GradleException("Yomitori and Kikitori both have ${twice.join(', ')}: rename Yomitori's")
+    }
+}
+
+/** The files Yomitori's app has in its assets that this part has a use for: not the pictures' models */
+abstract class YomitoriAssets extends DefaultTask {
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getLicenses()
+
+    @InputDirectory
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getSource()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutput()
+
+    @TaskAction
+    void copy() {
+        def root = output.get().asFile
+        root.deleteDir()
+        def from = source.get().asFile
+        source.get().asFileTree.files.each { file ->
+            def target = new File(root, from.toPath().relativize(file.toPath()).toString())
+            target.parentFile.mkdirs()
+            target.bytes = file.bytes
+        }
+        def texts = new File(root, 'licenses')
+        texts.mkdirs()
+        licenses.files.each { new File(texts, it.name == 'LICENSE' ? 'Yomitori (GPL 3.0).txt' : it.name).bytes = it.bytes }
+    }
+}
+
+android {
+    namespace = 'de.niposch.yomitori'
+    compileSdk = project.ext.compileSdkVersion
+    buildFeatures { buildConfig = true }
+    defaultConfig {
+        // Yomitori's own is 30: nothing of it runs below (Yomitori.kt in :immersion asks)
+        minSdk = 24
+        buildConfigField 'boolean', 'EMBEDDED', 'true'
+        buildConfigField 'boolean', 'LFM2', 'false'
+        buildConfigField 'String', 'VERSION_NAME', "\"${versionNumbers.join('.')}\""
+        buildConfigField 'int', 'VERSION_CODE', "${versionNumbers[0] * 1000000 + versionNumbers[1] * 1000 + versionNumbers[2]}"
+        buildConfigField 'String', 'GIT_COMMIT', '""'
+        buildConfigField 'String', 'GIT_DATE', '""'
+        buildConfigField 'String', 'RELEASES', '""'
+        buildConfigField 'int', 'LOOKUP_VERSION', lookup('lookUpVersion')
+        buildConfigField 'int', 'LOOKUP_MIN_VERSION', lookup('lookUpMinVersion')
+    }
+    sourceSets.main {
+        manifest.srcFile 'AndroidManifest.xml'
+        java.srcDirs = [new File(yomitori, 'app/src/main/java'), new File(yomitori, 'core/src/main/java')]
+        kotlin.srcDirs = [new File(yomitori, 'app/src/main/java'), new File(yomitori, 'core/src/main/kotlin')]
+        resources.srcDirs = [new File(yomitori, 'core/src/main/resources')]
+        res.srcDirs = ['res']
+        assets.srcDirs = []
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    // Yomitori's own build checks it, against its own minSdk
+    lint { abortOnError = false; checkReleaseBuilds = false }
+}
+
+/** What's said of each language's grammar, where Yomitori's core has it */
+def grammar = tasks.register('yomitoriGrammar', Sync) {
+    from(new File(yomitori, 'grammar')) { include '*.md'; exclude 'README.md'; into 'de/niposch/yomitori/grammar' }
+    into layout.buildDirectory.dir('yomitori-grammar')
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def resources = tasks.register("yomitori${variant.name.capitalize()}Resources", YomitoriResources) {
+            source = new File(yomitori, 'app/src/main/res')
+            others.from(fileTree(rootDir) { include 'smarttubetv/src/main/res/**', 'smarttubetv/src/stmobile/res/**', 'common/src/main/res/**', 'immersion/src/main/res/**', 'immersion/app-res/**', 'filepicker-lib/src/main/res/**', 'SharedModules/*/src/main/res/**', 'MediaServiceCore/*/src/main/res/**' })
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(resources) { it.output }
+        def assets = tasks.register("yomitori${variant.name.capitalize()}Assets", YomitoriAssets) {
+            source = new File(yomitori, 'app/src/main/assets')
+            licenses.from(new File(yomitori, 'LICENSE'), fileTree(new File(yomitori, 'app/licenses')))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(assets) { it.output }
+        variant.sources.resources?.addStaticSourceDirectory(layout.buildDirectory.dir('yomitori-grammar').get().asFile.tap { mkdirs() }.path)
+        tasks.matching { it.name == "process${variant.name.capitalize()}JavaRes" }.configureEach { dependsOn grammar }
+    }
+}
+
+dependencies {
+    // Splits sentences into words for the grammar pointed out
+    implementation 'com.worksap.nlp:sudachi:0.7.5'
+    // Only the sources of the camera and of reading pictures need them, which this part never opens
+    compileOnly 'com.microsoft.onnxruntime:onnxruntime-android:1.32.0'
+    compileOnly 'androidx.camera:camera-camera2:1.5.3'
+    compileOnly 'androidx.camera:camera-view:1.5.3'
+    compileOnly 'androidx.lifecycle:lifecycle-runtime:2.8.7'
+    testImplementation 'junit:junit:' + junitVersion
+}

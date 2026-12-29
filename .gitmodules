@@ -7,4 +7,3 @@
 [submodule "yomitori"]
 	path = yomitori
 	url = https://github.com/niposch/yomitori
-	branch = master
