@@ -104,6 +104,7 @@
     </plurals>
     <string name="dictionaries_empty">No dictionaries yet</string>
     <string name="dictionaries_downloading">Downloading dictionaries…</string>
+    <string name="dictionaries_wait">Wait until the dictionaries are here, then Yomitori can take them over.</string>
     <string name="dictionaries_deck">Anki deck: %1$s</string>
     <string name="dictionaries_no_deck">Anki isn\'t set up</string>
     <string name="dictionaries_delete">Delete Kikitori\'s own dictionaries?</string>

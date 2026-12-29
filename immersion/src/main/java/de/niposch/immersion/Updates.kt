@@ -5,12 +5,12 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import de.niposch.yomitori.Protocol
 
 /** The way to a newer Kikitori or Yomitori. The update itself is NewTube's (`AppUpdates`). */
 internal object Updates {
     const val KIKITORI = "https://github.com/niposch/kikitori"
     private const val YOMITORI = "https://github.com/niposch/yomitori"
-    private const val ACTION = "de.niposch.action.CHECK_UPDATE"
     /** NewTube's update sheet: opened without extras, it checks and shows what there is */
     const val SHEET = "com.newtube.mobile.ui.update.MobileUpdateActivity"
 
@@ -22,7 +22,7 @@ internal object Updates {
 
     /** Yomitori's own update page, or where to get it */
     fun openYomitori(activity: Activity, yomitori: Yomitori?) {
-        val page = yomitori?.let { Intent(ACTION).addCategory(Intent.CATEGORY_DEFAULT).setPackage(it.component.packageName) }
+        val page = yomitori?.let { Intent(Protocol.CHECK_UPDATE).addCategory(Intent.CATEGORY_DEFAULT).setPackage(it.component.packageName) }
         if (page == null || !start(activity, page)) openPage(activity, YOMITORI)
     }
 

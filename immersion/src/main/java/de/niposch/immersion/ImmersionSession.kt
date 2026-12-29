@@ -29,6 +29,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo
+import de.niposch.yomitori.Protocol
 import java.util.concurrent.Callable
 import java.io.ByteArrayOutputStream
 import java.util.Locale
@@ -124,8 +125,8 @@ internal class ImmersionSession(
     private val taps = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (!away) return
-            val x = intent.getIntExtra(Lookup.EXTRA + "X", -1)
-            val y = intent.getIntExtra(Lookup.EXTRA + "Y", -1)
+            val x = intent.getIntExtra(Protocol.Extra.X, -1)
+            val y = intent.getIntExtra(Protocol.Extra.Y, -1)
             val line = lines().firstOrNull { it.visibleBounds()?.contains(x, y) == true } ?: return
             val at = IntArray(2).also(line::getLocationOnScreen)
             line.onCharacter?.invoke(line.characterAt((x - at[0]).toFloat(), (y - at[1]).toFloat()) ?: return)

@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.view.WindowInsets
+import de.niposch.yomitori.Protocol
 import java.text.BreakIterator
 import java.util.Locale
 import java.util.concurrent.Future
@@ -38,13 +39,10 @@ internal class Moment(
 
 /** Sends a [Moment] to Yomitori (its docs/lookup-intent.md), or its word to any other dictionary app. */
 internal object Lookup {
-    const val ACTION = "de.niposch.yomitori.action.LOOK_UP"
-    const val EXTRA = "de.niposch.yomitori.extra."
-
     /** Has [yomitori] set [languages] up; one from before there were others than Japanese just opens */
     fun setUp(activity: Activity, yomitori: Yomitori, languages: List<String>, speaks: String) {
-        val intent = if (yomitori.hasLanguages) Intent(ACTION).setType("text/plain").setComponent(yomitori.component)
-            .putExtra(EXTRA + "VERSION", yomitori.version).putExtra(EXTRA + "LANGUAGE", languages.joinToString(",")).putExtra(EXTRA + "SPEAKS", speaks)
+        val intent = if (yomitori.hasLanguages) Intent(Protocol.LOOK_UP).setType("text/plain").setComponent(yomitori.component)
+            .putExtra(Protocol.Extra.VERSION, yomitori.version).putExtra(Protocol.Extra.LANGUAGE, languages.joinToString(",")).putExtra(Protocol.Extra.SPEAKS, speaks)
         else activity.packageManager.getLaunchIntentForPackage(yomitori.component.packageName) ?: return
         runCatching { activity.startActivity(intent) }
     }
@@ -52,25 +50,25 @@ internal object Lookup {
     /** False if there's no app to look it up in. A [yomitori] must understand this app ([Yomitori.fit]) */
     fun send(activity: Activity, moment: Moment, yomitori: Yomitori?): Boolean {
         if (yomitori == null) return sendWord(activity, moment)
-        val intent = Intent(ACTION).setType("text/plain").setComponent(yomitori.component)
+        val intent = Intent(Protocol.LOOK_UP).setType("text/plain").setComponent(yomitori.component)
             // The user isn't leaving: no picture-in-picture
             .addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            .putExtra(EXTRA + "VERSION", yomitori.version)
+            .putExtra(Protocol.Extra.VERSION, yomitori.version)
             .putExtra(Intent.EXTRA_TEXT, moment.text)
-            .putExtra(EXTRA + "OFFSET", moment.offset)
-            .putExtra(EXTRA + "LANGUAGE", moment.language)
-            .putExtra(EXTRA + "TITLE", moment.title)
-            .putExtra(EXTRA + "URL", moment.url)
-            .putExtra(EXTRA + "PLAYBACK_TIME", moment.playbackTime)
-        moment.textBounds?.let { intent.putExtra(EXTRA + "TEXT_BOUNDS", intArrayOf(it.left, it.top, it.right, it.bottom)) }
-        moment.characterBounds?.let { intent.putExtra(EXTRA + "CHARACTER_BOUNDS", it) }
-        if (moment.onMore != null && moment.more.isNotEmpty()) intent.putExtra(EXTRA + "ON_MORE", moment.onMore)
-            .putExtra(EXTRA + "MORE_BOUNDS", moment.more.flatMap { listOf(it.left, it.top, it.right, it.bottom) }.toIntArray())
+            .putExtra(Protocol.Extra.OFFSET, moment.offset)
+            .putExtra(Protocol.Extra.LANGUAGE, moment.language)
+            .putExtra(Protocol.Extra.TITLE, moment.title)
+            .putExtra(Protocol.Extra.URL, moment.url)
+            .putExtra(Protocol.Extra.PLAYBACK_TIME, moment.playbackTime)
+        moment.textBounds?.let { intent.putExtra(Protocol.Extra.TEXT_BOUNDS, intArrayOf(it.left, it.top, it.right, it.bottom)) }
+        moment.characterBounds?.let { intent.putExtra(Protocol.Extra.CHARACTER_BOUNDS, it) }
+        if (moment.onMore != null && moment.more.isNotEmpty()) intent.putExtra(Protocol.Extra.ON_MORE, moment.onMore)
+            .putExtra(Protocol.Extra.MORE_BOUNDS, moment.more.flatMap { listOf(it.left, it.top, it.right, it.bottom) }.toIntArray())
         // Else Yomitori's window brings it back, over the transcript's buttons
-        if (Build.VERSION.SDK_INT >= 30 && activity.window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.statusBars()) == false) intent.putExtra(EXTRA + "HIDE_STATUS_BAR", true)
+        if (Build.VERSION.SDK_INT >= 30 && activity.window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.statusBars()) == false) intent.putExtra(Protocol.Extra.HIDE_STATUS_BAR, true)
         val uris = MomentProvider.offer(activity, moment)
-        uris.first?.let { intent.putExtra(EXTRA + "PICTURE", it) }
-        uris.second?.let { intent.putExtra(EXTRA + "AUDIO", it) }
+        uris.first?.let { intent.putExtra(Protocol.Extra.PICTURE, it) }
+        uris.second?.let { intent.putExtra(Protocol.Extra.AUDIO, it) }
         // The right to read them goes with the clip
         val all = listOfNotNull(uris.first, uris.second)
         if (all.isNotEmpty()) intent.clipData = ClipData.newRawUri(null, all.first()).apply { all.drop(1).forEach { addItem(ClipData.Item(it)) } }

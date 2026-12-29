@@ -1,5 +1,6 @@
 package de.niposch.immersion
 
+import de.niposch.yomitori.Protocol
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -57,6 +58,16 @@ class HooksTest {
     @Test fun soDoTheDictionaries() {
         assertEquals(1, hooks("$app/ui/settings/SettingsPages.java", "Immersion.dictionaries("))
         assertEquals(1, hooks("$app/ui/settings/SettingsPages.java", "Immersion.showDictionaries("))
+    }
+
+    /** The two manifests can't use the names both apps are built with, so they're compared here */
+    @Test fun theManifestsSayWhatTheAppsAskFor() {
+        val yomitori = File(root, "yomitori/app/src/main/AndroidManifest.xml").readText()
+        for (name in listOf(Protocol.LOOK_UP, Protocol.TAKE_OVER, Protocol.CHECK_UPDATE, Protocol.Meta.VERSION, Protocol.Meta.MIN_VERSION, Protocol.Meta.LANGUAGES)) assertTrue(name, "\"$name\"" in yomitori)
+        val languages = Regex("\"${Protocol.Meta.LANGUAGES}\"\\s+android:value=\"([^\"]*)\"").find(yomitori)!!.groupValues[1]
+        assertEquals(Yomitori.NEWEST_KNOWS, Yomitori.languages(languages))
+        val kikitori = File(root, "immersion/src/main/AndroidManifest.xml").readText()
+        for (name in listOf(Protocol.LOOK_UP, Protocol.KIKITORI_DICTIONARIES, Protocol.CHECK_UPDATE)) assertTrue(name, "\"$name\"" in kikitori)
     }
 
     /** Made, shown at the start, and brought up to date by the updater and by the You panel */

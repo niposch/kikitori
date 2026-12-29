@@ -8,8 +8,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import de.niposch.yomitori.BuildConfig
 import de.niposch.yomitori.LookUpTextActivity
+import de.niposch.yomitori.Protocol
 import de.niposch.yomitori.dictionary.DictionaryDb
 import de.niposch.yomitori.dictionary.get
 import de.niposch.yomitori.handover.Sharing
@@ -43,49 +43,49 @@ internal class Yomitori(val component: ComponentName, newest: Int?, oldest: Int?
      * Whether it has a dictionary for [language]; null if it doesn't say, as before 6.7.0. It may have
      * to be started for the answer, so not on the main thread.
      */
-    fun dictionaryFor(context: Context, language: String): Dictionary? = ask(context, "status", null, null)?.let {
+    fun dictionaryFor(context: Context, language: String): Dictionary? = ask(context, Protocol.Ask.STATUS, null, null)?.let {
         when {
-            it.getStringArray("READY").orEmpty().contains(language.substringBefore('-').lowercase()) -> Dictionary.THERE
-            it.getBoolean("COMING") -> Dictionary.COMING
+            it.getStringArray(Protocol.Key.READY).orEmpty().contains(language.substringBefore('-').lowercase()) -> Dictionary.THERE
+            it.getBoolean(Protocol.Key.COMING) -> Dictionary.COMING
             else -> Dictionary.MISSING
         }
     }
 
     /** [lines] translated on the phone, if it has the models for that; not on the main thread, it takes a moment for each */
     fun translate(context: Context, lines: List<String>, from: String, to: String): List<String>? =
-        ask(context, "translate", to, Bundle().apply {
-            putString("LANGUAGE", from.substringBefore('-').lowercase())
-            putStringArray("TEXTS", lines.toTypedArray())
-        })?.getStringArray("TEXTS")?.toList()?.takeIf { it.size == lines.size }
+        ask(context, Protocol.Ask.TRANSLATE, to, Bundle().apply {
+            putString(Protocol.Key.LANGUAGE, from.substringBefore('-').lowercase())
+            putStringArray(Protocol.Key.TEXTS, lines.toTypedArray())
+        })?.getStringArray(Protocol.Key.TEXTS)?.toList()?.takeIf { it.size == lines.size }
 
     /** The words in [lines]; null if it can't say, being too old for that or without dictionaries. Not on the main thread, as the next two */
     fun words(context: Context, lines: List<String>, language: String): LineWords? {
-        val answer = askAll(context, "words", lines, language) ?: return null
+        val answer = askAll(context, Protocol.Ask.WORDS, lines, language) ?: return null
         val all = answer.flatMap { (first, said) ->
-            val words = said.getStringArray("WORDS").orEmpty()
-            val readings = said.getStringArray("READINGS").orEmpty()
-            val numbers = listOf("LINES", "STARTS", "ENDS", "RANKS", "STATES").map { said.getIntArray(it) ?: IntArray(0) }
+            val words = said.getStringArray(Protocol.Key.WORDS).orEmpty()
+            val readings = said.getStringArray(Protocol.Key.READINGS).orEmpty()
+            val numbers = listOf(Protocol.Key.LINES, Protocol.Key.STARTS, Protocol.Key.ENDS, Protocol.Key.RANKS, Protocol.Key.STATES).map { said.getIntArray(it) ?: IntArray(0) }
             if (readings.size != words.size || numbers.any { it.size != words.size }) return null
             val (at, starts, ends, ranks, states) = numbers
             words.indices.map { LineWord(first + at[it], starts[it], ends[it], words[it], readings[it], ranks[it], states[it]) }
         }
-        return LineWords(all, answer.any { it.second.getBoolean("ANKI") })
+        return LineWords(all, answer.any { it.second.getBoolean(Protocol.Key.ANKI) })
     }
 
     /** [previews] with what they mean, without those it has no meaning for */
     fun withMeanings(context: Context, previews: List<Preview>, language: String): List<Preview>? {
-        val meanings = ask(context, "meanings", null, Bundle().apply {
-            putString("LANGUAGE", language.substringBefore('-').lowercase())
-            putStringArray("WORDS", previews.map { it.key }.toTypedArray())
-            putStringArray("READINGS", previews.map { it.reading ?: it.title }.toTypedArray())
-        })?.getStringArray("MEANINGS")?.takeIf { it.size == previews.size } ?: return null
+        val meanings = ask(context, Protocol.Ask.MEANINGS, null, Bundle().apply {
+            putString(Protocol.Key.LANGUAGE, language.substringBefore('-').lowercase())
+            putStringArray(Protocol.Key.WORDS, previews.map { it.key }.toTypedArray())
+            putStringArray(Protocol.Key.READINGS, previews.map { it.reading ?: it.title }.toTypedArray())
+        })?.getStringArray(Protocol.Key.MEANINGS)?.takeIf { it.size == previews.size } ?: return null
         return previews.zip(meanings) { it, meaning -> Preview(it.key, it.title, it.reading, meaning, it.times, it.line, it.start, it.end) }.filter { it.meaning.isNotEmpty() }
     }
 
     /** The grammar in [lines]; none if it doesn't have its download for that */
-    fun grammar(context: Context, lines: List<String>, language: String): List<LineGrammar> = askAll(context, "grammar", lines, language).orEmpty().flatMap { (first, said) ->
-        val texts = listOf("IDS", "NAMES", "MEANINGS").map { said.getStringArray(it).orEmpty() }
-        val numbers = listOf("LINES", "STARTS", "ENDS", "LEVELS").map { said.getIntArray(it) ?: IntArray(0) }
+    fun grammar(context: Context, lines: List<String>, language: String): List<LineGrammar> = askAll(context, Protocol.Ask.GRAMMAR, lines, language).orEmpty().flatMap { (first, said) ->
+        val texts = listOf(Protocol.Key.IDS, Protocol.Key.NAMES, Protocol.Key.MEANINGS).map { said.getStringArray(it).orEmpty() }
+        val numbers = listOf(Protocol.Key.LINES, Protocol.Key.STARTS, Protocol.Key.ENDS, Protocol.Key.LEVELS).map { said.getIntArray(it) ?: IntArray(0) }
         val size = texts[0].size
         if (texts.any { it.size != size } || numbers.any { it.size != size }) return emptyList()
         (0 until size).map { LineGrammar(first + numbers[0][it], numbers[1][it], numbers[2][it], texts[0][it], texts[1][it], texts[2][it], numbers[3][it]) }
@@ -93,10 +93,10 @@ internal class Yomitori(val component: ComponentName, newest: Int?, oldest: Int?
 
     /** [what] of [lines], as many at a time as it takes, each answer with its first line's index; null if it fails once */
     private fun askAll(context: Context, what: String, lines: List<String>, language: String): List<Pair<Int, Bundle>>? =
-        (if (lines.isEmpty()) listOf(lines) else lines.chunked(MOST_LINES)).mapIndexed { i, some ->
-            i * MOST_LINES to (ask(context, what, null, Bundle().apply {
-                putString("LANGUAGE", language.substringBefore('-').lowercase())
-                putStringArray("TEXTS", some.toTypedArray())
+        (if (lines.isEmpty()) listOf(lines) else lines.chunked(Protocol.Ask.MOST_TEXTS)).mapIndexed { i, some ->
+            i * Protocol.Ask.MOST_TEXTS to (ask(context, what, null, Bundle().apply {
+                putString(Protocol.Key.LANGUAGE, language.substringBefore('-').lowercase())
+                putStringArray(Protocol.Key.TEXTS, some.toTypedArray())
             }) ?: return null)
         }
 
@@ -105,22 +105,19 @@ internal class Yomitori(val component: ComponentName, newest: Int?, oldest: Int?
 
     companion object {
         /** The versions of the lookup intent this app can send */
-        const val NEWEST = 1
-        const val OLDEST = 1
-
-        private const val MOST_LINES = 100
+        const val NEWEST = Protocol.NEWEST
+        const val OLDEST = Protocol.OLDEST
 
         /** What a Yomitori knows that doesn't say, and what one still to be installed surely does */
         val SINCE_EVER = setOf("ja")
 
         /** What the newest one looks up, for who has none yet */
-        val NEWEST_KNOWS = "ja,en,es,fr,de,it,ko,zh,pt,ru,nl,sv,tr,pl,el,uk,cs,id".split(',').toSet()
+        val NEWEST_KNOWS = Language.ALL.mapTo(HashSet()) { it.code }
 
         fun languages(said: String?) = said?.split(',')?.map { it.trim().lowercase() }?.filter { it.isNotEmpty() }?.toSet()?.ifEmpty { null } ?: SINCE_EVER
 
-        private const val META = "de.niposch.yomitori.lookup."
-        private const val RELEASE = "de.niposch.yomitori"
-        private const val DEBUG = "$RELEASE.debug"
+        private const val RELEASE = Protocol.YOMITORI
+        private const val DEBUG = RELEASE + Protocol.DEBUG
 
         /** What [newest] and [oldest] of Yomitori's mean for an app that can send [ours]. None: from before it said so */
         fun fit(newest: Int?, oldest: Int?, ours: IntRange = OLDEST..NEWEST): Fit = when {
@@ -134,18 +131,17 @@ internal class Yomitori(val component: ComponentName, newest: Int?, oldest: Int?
 
         fun installed(context: Context): Yomitori? {
             val found = context.packageManager
-                .queryIntentActivities(Intent(Lookup.ACTION).setType("text/plain"), PackageManager.GET_META_DATA)
+                .queryIntentActivities(Intent(Protocol.LOOK_UP).setType("text/plain"), PackageManager.GET_META_DATA)
                 .map { it.activityInfo }.filter { it.exported }
             return preferred(isDebug(context)).firstNotNullOfOrNull { name -> found.firstOrNull { it.packageName == name } }?.let {
-                fun number(key: String) = it.metaData?.getInt(META + key, 0)?.takeIf { value -> value > 0 }
-                Yomitori(ComponentName(it.packageName, it.name), number("VERSION"), number("MIN_VERSION"), languages(it.metaData?.getString(META + "LANGUAGES")))
+                fun number(key: String) = it.metaData?.getInt(key, 0)?.takeIf { value -> value > 0 }
+                Yomitori(ComponentName(it.packageName, it.name), number(Protocol.Meta.VERSION), number(Protocol.Meta.MIN_VERSION), languages(it.metaData?.getString(Protocol.Meta.LANGUAGES)))
             }
         }
 
         /** The part of Yomitori in this app; null before Android 11, which it needs */
         fun own(context: Context): Yomitori? = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) null else Yomitori(
-            ComponentName(context.packageName, LookUpTextActivity::class.java.name), BuildConfig.LOOKUP_VERSION, BuildConfig.LOOKUP_MIN_VERSION,
-            Language.ALL.mapTo(HashSet()) { it.code }, own = true,
+            ComponentName(context.packageName, LookUpTextActivity::class.java.name), Protocol.NEWEST, Protocol.OLDEST, NEWEST_KNOWS, own = true,
         )
 
         /** Whether the part in this app has dictionaries */

@@ -13,7 +13,9 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.TextView
+import android.widget.Toast
 import de.niposch.yomitori.MainActivity
+import de.niposch.yomitori.Protocol
 import de.niposch.yomitori.downloads.Downloads
 import de.niposch.yomitori.downloads.DownloadsActivity
 import de.niposch.yomitori.handover.HandOver
@@ -238,15 +240,17 @@ class DictionariesActivity : PageActivity() {
         if (found == null) return
         if (yomitori.fit != Yomitori.Fit.FITS) return UpdateDialog.show(this, yomitori, {})
         val here = found.here?.takeIf { it.titles.isNotEmpty() }
-        if (here != null && found.theirs?.words != true) {
-            val taking = Intent(TAKE_OVER).setPackage(yomitori.component.packageName)
+        // Yomitori could only take over half of them
+        if (found.coming && found.theirs?.words != true) return Toast.makeText(this, R.string.dictionaries_wait, Toast.LENGTH_LONG).show()
+        if (here?.words == true && found.theirs?.words != true) {
+            val taking = Intent(Protocol.TAKE_OVER).setPackage(yomitori.component.packageName)
             // One from before it could take over
             if (found.theirs == null || runCatching { startActivity(taking) }.isFailure) Updates.openYomitori(this, yomitori)
             return
         }
         Dictionaries.share(this)
         show(found)
-        if (here != null) offerToDelete(here, found.theirs) else if (found.theirs?.words == false) Lookup.setUp(this, yomitori, languages, settings.translation)
+        if (found.theirs?.words == false) Lookup.setUp(this, yomitori, languages, settings.translation) else if (here != null) offerToDelete(here, found.theirs)
     }
 
     /** What Kikitori had for itself only takes up storage now */
@@ -288,8 +292,6 @@ class DictionariesActivity : PageActivity() {
     internal companion object {
         private const val COPY = 1
         private const val AGAIN_MS = 2000L
-        /** Yomitori's screen that takes over what Kikitori has */
-        private const val TAKE_OVER = "de.niposch.yomitori.action.TAKE_OVER"
 
         fun open(activity: Activity) = activity.startActivity(Intent(activity, DictionariesActivity::class.java))
     }
