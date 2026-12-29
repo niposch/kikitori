@@ -15,6 +15,7 @@ android {
 
 dependencies {
     implementation project(':mediaserviceinterfaces')
+    implementation project(':yomitori-engine')
     implementation 'androidx.annotation:annotation:' + annotationXVersion
     implementation 'androidx.recyclerview:recyclerview:' + recyclerviewXVersion
     implementation 'androidx.media3:media3-exoplayer:' + media3Version

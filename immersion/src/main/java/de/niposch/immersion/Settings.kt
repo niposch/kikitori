@@ -24,6 +24,8 @@ class Settings(context: Context) {
     var enabled by flag("enabled", true)
     /** The first start was shown */
     var started by flag("started", false)
+    /** What the home screen last had to say about the dictionaries ([Dictionaries.Notice]) */
+    internal var noticed by text("noticed") { "NOTHING" }
     /** Whether the language learned was picked, rather than taken for granted */
     val learningPicked get() = prefs.contains("learning")
     var autoPause by flag("auto_pause", false)

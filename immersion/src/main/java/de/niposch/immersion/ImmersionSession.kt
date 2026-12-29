@@ -269,7 +269,7 @@ internal class ImmersionSession(
 
     /** YouTube didn't: line by line on the phone, from the one being said on. False if Yomitori can't */
     private fun translateInYomitori(now: Int, lines: Track, language: String): Boolean {
-        val yomitori = Yomitori.installed(activity)?.takeIf { it.fit == Yomitori.Fit.FITS && it.knows(lines.language) } ?: return false
+        val yomitori = Yomitori.inUse(activity)?.takeIf { it.fit == Yomitori.Fit.FITS && it.knows(lines.language) } ?: return false
         val done = ArrayList<Cue>()
         val at = AtomicInteger()
         val asked = CountDownLatch(1)
@@ -518,7 +518,7 @@ internal class ImmersionSession(
         }
     }
 
-    private fun yomitoriFor(track: Track) = Yomitori.installed(activity)?.takeIf { it.fit == Yomitori.Fit.FITS && it.knows(track.language) }
+    private fun yomitoriFor(track: Track) = Yomitori.inUse(activity)?.takeIf { it.fit == Yomitori.Fit.FITS && it.knows(track.language) }
 
     private fun startReady() {
         slowDown()
@@ -717,7 +717,7 @@ internal class ImmersionSession(
         val track = track ?: return
         val info = video ?: return
         // For a language it doesn't know, the word goes to another dictionary app
-        val yomitori = Yomitori.installed(activity)?.takeIf { it.knows(track.language) }
+        val yomitori = Yomitori.inUse(activity)?.takeIf { it.knows(track.language) }
         if (yomitori != null && yomitori.fit != Yomitori.Fit.FITS) {
             lookedUpWhilePlaying = player.playWhenReady
             player.pause()

@@ -19,7 +19,18 @@
         <!-- The first start: the languages, and whether Yomitori is there. In the app's own theme -->
         <activity
             android:name=".FirstStartActivity"
+            android:enableOnBackInvokedCallback="false"
             android:exported="false" />
+        <!-- Whether dictionaries, settings and Anki are shared with Yomitori. Its settings open it, and it changes nothing by itself -->
+        <activity
+            android:name=".DictionariesActivity"
+            android:exported="true"
+            android:label="@string/dictionaries_title">
+            <intent-filter>
+                <action android:name="de.niposch.kikitori.action.DICTIONARIES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <!-- Yomitori sends the user here if this app is too old for it. Shows the page, installs nothing -->
         <activity
             android:name=".CheckUpdateActivity"

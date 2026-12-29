@@ -33,7 +33,7 @@ abstract class YomitoriResources extends DefaultTask {
     abstract DirectoryProperty getOutput()
 
     /** Named after the app that has them, and the app's own here */
-    static final OWN = ['app_name', 'backup_rules', 'data_extraction_rules', 'ic_launcher_foreground', 'ic_launcher_monochrome', 'ic_launcher_background', 'ic_launcher']
+    static final OWN = ['app_name', 'shortcuts', 'backup_rules', 'data_extraction_rules', 'ic_launcher_foreground', 'ic_launcher_monochrome', 'ic_launcher_background', 'ic_launcher']
     /** Texts about the other app, Yomitori */
     static final ABOUT_YOMITORI = ~/handover_.*|sharing_.*|translation_needs_yomitori/
 
@@ -115,7 +115,7 @@ android {
     }
     sourceSets.main {
         manifest.srcFile 'AndroidManifest.xml'
-        java.srcDirs = [new File(yomitori, 'app/src/main/java'), new File(yomitori, 'core/src/main/java')]
+        java.srcDirs = ['java', new File(yomitori, 'app/src/main/java'), new File(yomitori, 'core/src/main/java')]
         kotlin.srcDirs = [new File(yomitori, 'app/src/main/java'), new File(yomitori, 'core/src/main/kotlin')]
         resources.srcDirs = [new File(yomitori, 'core/src/main/resources')]
         res.srcDirs = ['res']
@@ -152,9 +152,21 @@ androidComponents {
     }
 }
 
+/** Sudachi without two classes that can't be in an app that installs before Android 8: its command line, and MMap, which java/ has */
+configurations { sudachi { transitive = false } }
+def sudachiForOldAndroid = tasks.register('sudachiForOldAndroid', Jar) {
+    from { zipTree(configurations.sudachi.singleFile) }
+    exclude 'com/worksap/nlp/sudachi/MMap.class', 'com/worksap/nlp/sudachi/SudachiCommandLine*.class', 'META-INF/MANIFEST.MF'
+    archiveFileName = 'sudachi-0.7.5-old-android.jar'
+    destinationDirectory = layout.buildDirectory.dir('sudachi')
+}
+
 dependencies {
-    // Splits sentences into words for the grammar pointed out
-    implementation 'com.worksap.nlp:sudachi:0.7.5'
+    // Splits sentences into words for the grammar pointed out; what the jar itself depends on is named here
+    implementation files(sudachiForOldAndroid)
+    sudachi 'com.worksap.nlp:sudachi:0.7.5'
+    implementation 'com.worksap.nlp:jdartsclone:1.2.0'
+    implementation 'org.glassfish:javax.json:1.1.4'
     // Only the sources of the camera and of reading pictures need them, which this part never opens
     compileOnly 'com.microsoft.onnxruntime:onnxruntime-android:1.32.0'
     compileOnly 'androidx.camera:camera-camera2:1.5.3'

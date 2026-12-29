@@ -91,7 +91,14 @@ object Immersion {
 
     /** The home screen is in front: the first time ever, the languages and the dictionary are asked for */
     @JvmStatic
-    fun firstStart(activity: Activity) { if (firstStartDue(activity)) FirstStartActivity.open(activity) }
+    fun firstStart(activity: Activity) { if (firstStartDue(activity)) FirstStartActivity.open(activity) else Dictionaries.homeShown(activity) }
+
+    /** Whose dictionaries, settings and Anki setup are used, and the page that changes it */
+    @JvmStatic
+    fun showDictionaries(activity: Activity) = DictionariesActivity.open(activity)
+
+    @JvmStatic
+    fun dictionaries(context: Context) = Dictionaries.summary(context)
 
     /** Where the update sheet's release notes are */
     @JvmStatic

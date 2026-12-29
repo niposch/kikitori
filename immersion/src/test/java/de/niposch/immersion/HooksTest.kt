@@ -54,6 +54,11 @@ class HooksTest {
 
     @Test fun theSettingsHaveTheirRow() = assertEquals(1, hooks("$app/ui/settings/SettingsPages.java", "Immersion.showSettings("))
 
+    @Test fun soDoTheDictionaries() {
+        assertEquals(1, hooks("$app/ui/settings/SettingsPages.java", "Immersion.dictionaries("))
+        assertEquals(1, hooks("$app/ui/settings/SettingsPages.java", "Immersion.showDictionaries("))
+    }
+
     /** Made, shown at the start, and brought up to date by the updater and by the You panel */
     @Test fun theHomeScreenSaysThereIsAnUpdate() {
         assertEquals(1, hooks("$app/ui/browse/MobileBrowseActivity.java", "new UpdateHint(this)"))

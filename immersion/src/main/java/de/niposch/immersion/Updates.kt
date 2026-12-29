@@ -44,13 +44,24 @@ internal object UpdateDialog {
                 .showRounded(activity)
             return
         }
-        val old = if (yomitori == null) Yomitori.installed(activity)?.takeIf { it.needsUpdateFor(language) } else null
+        val old = if (yomitori == null) Yomitori.inUse(activity)?.takeIf { it.needsUpdateFor(language) } else null
         if (old != null) {
             AlertDialog.Builder(activity)
                 .setTitle(R.string.immersion_yomitori_old_title)
                 .setMessage(activity.getString(R.string.immersion_yomitori_old_language, Settings.nameOf(language)))
                 .setPositiveButton(R.string.immersion_update_yomitori) { _, _ -> Updates.openYomitori(activity, old) }
                 .setNegativeButton(R.string.immersion_not_now) { _, _ -> onStay() }
+                .setOnCancelListener { onStay() }
+                .showRounded(activity)
+            return
+        }
+        if (yomitori == null && Yomitori.own(activity) != null) {
+            AlertDialog.Builder(activity)
+                .setTitle(R.string.dictionaries_choose)
+                .setMessage(R.string.dictionaries_choose_text)
+                .setPositiveButton(R.string.dictionaries_here) { _, _ -> Settings(activity).let { settings -> Dictionaries.manageHere(activity, settings, settings.learned.filter { it in Yomitori.NEWEST_KNOWS }) } }
+                .setNegativeButton(R.string.immersion_get_yomitori) { _, _ -> Updates.openYomitori(activity, null) }
+                .setNeutralButton(R.string.immersion_not_now) { _, _ -> onStay() }
                 .setOnCancelListener { onStay() }
                 .showRounded(activity)
             return

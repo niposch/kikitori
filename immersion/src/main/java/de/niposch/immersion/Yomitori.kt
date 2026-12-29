@@ -6,14 +6,22 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import de.niposch.yomitori.BuildConfig
+import de.niposch.yomitori.LookUpTextActivity
+import de.niposch.yomitori.dictionary.DictionaryDb
+import de.niposch.yomitori.dictionary.get
+import de.niposch.yomitori.handover.Sharing
+import de.niposch.yomitori.language.Language
 
 /**
- * The Yomitori on this device, and whether the two apps understand each other. It says which versions
+ * The Yomitori that looks words up: the app on this device, or [own], the part of it in this app, which is
+ * asked in the same way (docs/immersion/dictionaries.md). And whether the two apps understand each other. It says which versions
  * of the lookup intent it knows in the meta-data of the activity that takes it (its docs/lookup-intent.md);
  * the lookup is sent in the newest one both know. The version goes up only for a breaking change.
  */
-internal class Yomitori(val component: ComponentName, newest: Int?, oldest: Int?, private val languages: Set<String> = SINCE_EVER) {
+internal class Yomitori(val component: ComponentName, newest: Int?, oldest: Int?, private val languages: Set<String> = SINCE_EVER, val own: Boolean = false) {
     enum class Fit { FITS, YOMITORI_TOO_OLD, KIKITORI_TOO_OLD }
 
     /** The version to send */
@@ -132,6 +140,28 @@ internal class Yomitori(val component: ComponentName, newest: Int?, oldest: Int?
                 fun number(key: String) = it.metaData?.getInt(META + key, 0)?.takeIf { value -> value > 0 }
                 Yomitori(ComponentName(it.packageName, it.name), number("VERSION"), number("MIN_VERSION"), languages(it.metaData?.getString(META + "LANGUAGES")))
             }
+        }
+
+        /** The part of Yomitori in this app; null before Android 11, which it needs */
+        fun own(context: Context): Yomitori? = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) null else Yomitori(
+            ComponentName(context.packageName, LookUpTextActivity::class.java.name), BuildConfig.LOOKUP_VERSION, BuildConfig.LOOKUP_MIN_VERSION,
+            Language.ALL.mapTo(HashSet()) { it.code }, own = true,
+        )
+
+        /** Whether the part in this app has dictionaries */
+        fun ownSetUp(context: Context) = own(context) != null && DictionaryDb.get(context).dictionaries().isNotEmpty()
+
+        /** The one that looks words up now; null if there's none, or it's still to be set up */
+        fun inUse(context: Context): Yomitori? = pick(Sharing.chosen(context), installed(context), own(context)) { ownSetUp(context) }
+
+        /**
+         * [own] if the two were separated. Else the [installed] one, and without it [own] if it has dictionaries: those
+         * kept when the two began to share, or while Yomitori was uninstalled.
+         */
+        fun <T : Any> pick(shared: Boolean?, installed: T?, own: T?, ownSetUp: () -> Boolean): T? = when {
+            shared == false && own != null -> own
+            installed != null -> installed
+            else -> own?.takeIf { ownSetUp() }
         }
 
         fun isDebug(context: Context) = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0

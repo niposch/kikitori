@@ -90,6 +90,15 @@ internal object ImmersionMenu {
             setOnClickListener { chooseLearned(activity, settings) { name(); onLanguages() } }
         })
         language(R.string.immersion_translation_language, settings.translation) { settings.translation = it }
+        label(R.string.dictionaries_title)
+        box.addView(TextView(activity).apply {
+            text = Dictionaries.summary(activity)
+            textSize = 16f
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = dp(48)
+            setTextColor(colors.blue)
+            setOnClickListener { DictionariesActivity.open(activity) }
+        })
         switch(R.string.immersion_resume, settings.resume) { settings.resume = it }
         words(R.string.immersion_gaps, listOf(R.string.immersion_gaps_play, R.string.immersion_gaps_fast, R.string.immersion_gaps_skip), settings.gaps.ordinal) { settings.gaps = Gaps.entries[it]; onLook() }
         fun size(by: Float): () -> Unit = { settings.textScale = (settings.textScale + by).coerceIn(0.7f, 2f); onLook() }

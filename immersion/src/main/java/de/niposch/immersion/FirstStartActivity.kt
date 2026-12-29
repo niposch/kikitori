@@ -7,32 +7,19 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
-import android.graphics.Typeface
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
-import android.view.Gravity
-import android.view.View
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.view.WindowInsets
-import android.widget.Button
-import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
-import java.util.Locale
-import java.util.concurrent.Executors
 
 /**
- * The first start, in two steps: the languages, then whether a tapped word will be looked up. The
- * second looks again each time it's in front, as what's missing is put right in another app.
+ * The first start, in two steps: the languages, then what a tapped word is looked up in: Yomitori if
+ * it's there, else that or dictionaries of Kikitori's own, whichever is picked. The
+ * second looks again each time it's in front, as what's missing is put right on another screen.
  */
-class FirstStartActivity : Activity() {
+class FirstStartActivity : PageActivity() {
     private val settings by lazy { Settings(this) }
-    private val colors by lazy { Colors(this) }
-    private val worker = Executors.newSingleThreadExecutor()
-    private lateinit var page: LinearLayout
     private var step = 0
     private var asked = 0 // tells an answer of Yomitori's from an older one's
 
@@ -40,23 +27,6 @@ class FirstStartActivity : Activity() {
         super.onCreate(savedInstanceState)
         settings.started = true
         step = savedInstanceState?.getInt(STEP) ?: 0
-        page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            setBackgroundColor(colors.paper)
-            addView(page)
-        }
-        setContentView(scroll)
-        val side = maxOf(scroll.dp(32), (resources.displayMetrics.widthPixels - scroll.dp(MOST_WIDE)) / 2)
-        page.setPadding(side, page.dp(32), side, page.dp(32))
-        scroll.setOnApplyWindowInsetsListener { view, insets ->
-            if (Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()).let { view.setPadding(it.left, it.top, it.right, it.bottom) }
-            else @Suppress("DEPRECATION") view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-            insets
-        }
     }
 
     override fun onResume() {
@@ -72,11 +42,6 @@ class FirstStartActivity : Activity() {
     override fun onPause() {
         super.onPause()
         asked++ // no more questions until it's back
-    }
-
-    override fun onDestroy() {
-        worker.shutdownNow()
-        super.onDestroy()
     }
 
     @Deprecated("Deprecated in Java")
@@ -109,7 +74,7 @@ class FirstStartActivity : Activity() {
 
     /** What Yomitori can do for the languages learned, and what's missing */
     private fun checkYomitori() {
-        val yomitori = Yomitori.installed(this)
+        val yomitori = Yomitori.inUse(this)
         // Of several, those it doesn't know open elsewhere, which the first tap says
         val languages = settings.learned.filter { yomitori?.knows(it) ?: (it in Yomitori.NEWEST_KNOWS) }
         val newer = settings.learned.filter { yomitori?.needsUpdateFor(it) == true }
@@ -119,13 +84,22 @@ class FirstStartActivity : Activity() {
             }
             languages.isEmpty() -> elsewhere(getString(R.string.first_other, settings.learned.joinToString(", ", transform = Settings::nameOf)), getString(R.string.first_other_text))
             yomitori == null && Build.VERSION.SDK_INT < 30 -> elsewhere(getString(R.string.first_old_android), getString(R.string.first_old_android_text))
-            yomitori == null -> missing(R.string.first_missing, R.string.first_missing_text, R.string.immersion_get_yomitori) { Updates.openYomitori(this, null) }
+            yomitori == null -> chooseDictionaries(languages)
             yomitori.fit == Yomitori.Fit.YOMITORI_TOO_OLD ->
                 missing(R.string.immersion_yomitori_old_title, R.string.immersion_yomitori_old, R.string.immersion_update_yomitori) { Updates.openYomitori(this, yomitori) }
             yomitori.fit == Yomitori.Fit.KIKITORI_TOO_OLD ->
                 missing(R.string.immersion_kikitori_old_title, R.string.immersion_kikitori_old, R.string.immersion_update_kikitori) { Updates.openKikitori(this) }
             else -> askYomitori(yomitori, languages)
         }
+    }
+
+    /** Nothing looks words up yet: Kikitori's own dictionaries, or Yomitori */
+    private fun chooseDictionaries(languages: List<String>) {
+        start(getString(R.string.dictionaries_choose))
+        text(getString(R.string.dictionaries_choose_text))
+        button(R.string.dictionaries_here, main = true) { Dictionaries.manageHere(this, settings, languages) }
+        button(R.string.immersion_get_yomitori, main = false) { Updates.openYomitori(this, null) }
+        button(R.string.immersion_not_now, main = false) { finishSetup() }
     }
 
     /** [again]: what's on the page stays until there's an answer */
@@ -138,18 +112,18 @@ class FirstStartActivity : Activity() {
                 if (question != asked || isDestroyed) return@runOnUiThread
                 if (Yomitori.Dictionary.COMING in dictionaries.values) {
                     if (!again) {
-                        start(getString(R.string.first_coming))
+                        start(getString(if (yomitori.own) R.string.first_coming_here else R.string.first_coming))
                         text(getString(R.string.first_coming_text))
                         button(R.string.immersion_done, main = true) { finishSetup() }
                     }
                     page.postDelayed({ if (question == asked) askYomitori(yomitori, languages, again = true) }, AGAIN_MS)
                 } else if (Yomitori.Dictionary.MISSING in dictionaries.values) {
                     val without = languages.filter { dictionaries[it] == Yomitori.Dictionary.MISSING }
-                    missing(R.string.first_empty, getString(R.string.first_empty_text, without.joinToString(", ", transform = Settings::nameOf)), R.string.first_open_yomitori) {
-                        Lookup.setUp(this, yomitori, without, settings.translation)
-                    }
+                    val names = without.joinToString(", ", transform = Settings::nameOf)
+                    if (yomitori.own) missing(R.string.first_empty_here, getString(R.string.first_empty_here_text, names), R.string.first_choose_dictionaries) { Dictionaries.manageHere(this, settings, without) }
+                    else missing(R.string.first_empty, getString(R.string.first_empty_text, names), R.string.first_open_yomitori) { Lookup.setUp(this, yomitori, without, settings.translation) }
                 } else {
-                    start(getString(if (dictionaries.values.all { it == Yomitori.Dictionary.THERE }) R.string.first_ready else R.string.first_installed))
+                    start(getString(if (yomitori.own) R.string.first_ready_here else if (dictionaries.values.all { it == Yomitori.Dictionary.THERE }) R.string.first_ready else R.string.first_installed))
                     text(getString(R.string.first_try))
                     for (language in languages.take(MOST_SENTENCES)) sentence(yomitori, language)
                     button(R.string.immersion_done, main = true) { finishSetup() }
@@ -192,6 +166,7 @@ class FirstStartActivity : Activity() {
 
     /** The home screen would have asked for notifications, which the player's buttons there need */
     private fun finishSetup() {
+        Dictionaries.asked(this)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
         else finish()
@@ -199,27 +174,7 @@ class FirstStartActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) = finish()
 
-    /** An empty page, with the bird and [title] */
-    private fun start(title: String) {
-        page.removeAllViews()
-        page.addView(ImageView(this).apply {
-            setImageResource(R.drawable.kikitori_bird)
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LinearLayout.LayoutParams(page.dp(72), page.dp(64)).apply { bottomMargin = page.dp(16) })
-        text(getString(R.string.first_step, step + 1, 2), size = 14f, top = 0)
-        add(TextView(this).apply {
-            text = title
-            textSize = 28f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(colors.ink)
-        }, top = 8)
-    }
-
-    private fun text(text: String, size: Float = 18f, top: Int = 16) = add(TextView(this).apply {
-        this.text = text
-        textSize = size
-        setTextColor(colors.sub)
-    }, top)
+    private fun start(title: String) = start(title, above = getString(R.string.first_step, step + 1, 2))
 
     /** A card with a language to pick, among all but [without] */
     private fun choice(label: Int, now: String?, without: String? = null, set: (String) -> Unit) {
@@ -252,23 +207,9 @@ class FirstStartActivity : Activity() {
         }, top = 16)
     }
 
-    private fun button(label: Int, main: Boolean, onClick: () -> Unit): Button = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
-        setText(label)
-        isAllCaps = false
-        textSize = 16f
-        setTextColor(if (main) colors.onBlue else colors.blue)
-        if (main) background = RippleDrawable(ColorStateList.valueOf(colors.onBlue.alpha(60)), rounded(colors.blue, dp(26)), null)
-        minHeight = dp(52)
-        setOnClickListener { onClick() }
-        add(this, top = if (main) 32 else 8)
-    }
-
-    private fun add(view: View, top: Int) = page.addView(view, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = page.dp(top) })
-
     internal companion object {
         private const val STEP = "step"
         private const val MOST_SENTENCES = 3
-        private const val MOST_WIDE = 560
         private const val AGAIN_MS = 2000L
 
         fun open(activity: Activity) = activity.startActivity(Intent(activity as Context, FirstStartActivity::class.java))
