@@ -17,9 +17,13 @@ Someone who'd rather use another dictionary app says so at the first tapped word
 
 ## The page
 
-*Settings → Immersion → Dictionaries and Anki* (`DictionariesActivity`) has the two as cards, *Shared with Yomitori* and *Managed in Kikitori*. The ticked one is in use, and each says what's in it. Tapping the other one changes it, and offers to take along what's there.
+*Settings → Immersion → Dictionaries and Anki* (`DictionariesActivity`) has the two as cards, *With Yomitori* and *Standalone*. The title says which one is in use, as do the top of the immersion settings and the row in the app's, and each card says what's in it. Tapping the other one changes it, and offers to take along what's there.
 
 If the user shares while Kikitori has dictionaries of its own that Yomitori has too, it offers to delete them. If they keep them, a button on the page does it later.
+
+## When Yomitori is uninstalled
+
+The next start shows *Yomitori is missing* (`FirstStartActivity`, its second step alone): download the dictionaries in Kikitori, the same ones if it has the copy of Yomitori's settings; get Yomitori again; or neither. It's shown once. After that the settings say so, and a tapped word asks.
 
 ## The submodule
 

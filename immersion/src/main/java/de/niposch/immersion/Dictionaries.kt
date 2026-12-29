@@ -139,7 +139,7 @@ internal object Dictionaries {
     fun mode(context: Context) = when (Yomitori.inUse(context)?.own) {
         true -> R.string.dictionaries_separate
         false -> R.string.dictionaries_shared
-        null -> R.string.dictionaries_none
+        null -> if (gone(context)) R.string.dictionaries_gone else R.string.dictionaries_none
     }
 
     /** What that means, in a sentence */
@@ -201,7 +201,7 @@ class DictionariesActivity : PageActivity() {
         start(getString(when (inUse?.own) { true -> R.string.dictionaries_separate_title; false -> R.string.dictionaries_shared_title; null -> R.string.dictionaries_title }), above = getString(R.string.dictionaries_title).takeIf { inUse != null })
         val installed = yomitori
         val own = Yomitori.own(this)
-        text(getString(if (inUse == null) R.string.dictionaries_none_text else R.string.dictionaries_text), size = 16f, top = 8)
+        text(getString(if (inUse != null) R.string.dictionaries_text else if (Dictionaries.gone(this)) R.string.dictionaries_gone_now else R.string.dictionaries_none_text), size = 16f, top = 8)
         choice(
             R.string.dictionaries_shared, getString(if (installed == null) R.string.dictionaries_shared_missing else R.string.dictionaries_shared_text),
             found?.theirs?.takeIf { installed != null }?.let(::describe), on = inUse?.own == false,

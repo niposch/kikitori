@@ -16,7 +16,7 @@ NewTube for learning a language from videos, and the sister app of Yomitori, the
 - After a lookup, the line starts again.
 - The screen stays on for five minutes after a pause.
 
-**Studying.** At the transcript's foot are the player's buttons, and on either side of them one that switches through what comes after a line (play on, pause, repeat it) and one for the translation (blurred until tapped, shown, off). ⋯, or the bird held, has both too, and the rest: the languages, whether the time between lines is played, fast (2×) or skipped, the text size and the timing of this video's lines.
+**Studying.** At the transcript's foot are the player's buttons, and on either side of them one that switches through what comes after a line (play on, pause, repeat it) and one for the translation (blurred until tapped, shown, off). ⋯, or the bird held, has both too, and the rest: the languages, whether the time between lines is played, fast (2×) or skipped, the text size and the timing of this video's lines. They're on a page of their own, for which the video waits. At its top is whether Kikitori uses Yomitori or works standalone.
 
 **Before a video.** A third tab, *Get ready*, is there when Yomitori, or Kikitori's own dictionary, can say what words and grammar are in the lines (Yomitori from 6.8.0 on for Japanese, from 6.9.0 on for the other languages). Opening it pauses the video and shows words and constructions that may be new, the most helpful first, each with a line to hear: ten words and five constructions, and up to a hundred of each below.
 - Which words: not those with studied cards in Anki, nor, without a card, the most common ones (1,500, or 500 if there's Anki to go by). Of the rest, those said most in this video, then the more common ones. The numbers are in `GetReady`.
@@ -31,7 +31,7 @@ NewTube for learning a language from videos, and the sister app of Yomitori, the
 
 **Cards.** With Yomitori, a lookup takes along the frame, the line's sound and a link to the moment. If the sound hasn't played yet, the app plays that line muted behind a still picture while the dictionary is in front, then goes back. Any other dictionary app gets the word (Android's *process text*).
 
-**The first start.** Once, before the home screen: the language learned and the one spoken, then whether Yomitori is there, fits and has dictionaries, with the button for what's missing and a sentence to try it on. In the settings, *Set up again* brings it back. If a newer Yomitori knows a language and the one installed doesn't, it asks for the update. A language no Yomitori knows goes to any other dictionary app, there and in videos.
+**The first start.** Once, before the home screen: the language learned and the one spoken, then whether Yomitori is there, fits and has dictionaries, with the button for what's missing and a sentence to try it on. Without Yomitori it says what that is, and has both ways as cards: *Just Kikitori*, which stands out, and *With Yomitori*. The second step also comes alone, as a screen on start, when Yomitori was uninstalled. In the settings, *Set up again* brings it back. If a newer Yomitori knows a language and the one installed doesn't, it asks for the update. A language no Yomitori knows goes to any other dictionary app, there and in videos.
 
 **Ordinary watching.** The bird among the player's buttons, before CC, turns the mode off and on (filled: on), and it stays so for the next videos; held, it opens the settings, which have the switch too. Off, the player is NewTube's but for the bird. In picture-in-picture nothing of it shows.
 
@@ -123,6 +123,7 @@ After a breaking change, keep sending the old version too for a while (`OLDEST` 
 | `GetReady`, `ReadyPanel` | Which words and constructions to show before a video, and the tab with them |
 | `Lookup` | The intent to Yomitori (its `docs/lookup-intent.md`) and the provider for the files |
 | `Yomitori` | The Yomitori installed, and whether it and this app understand each other |
+| `ImmersionActivity` | The settings, from the app's own and from the player |
 | `FirstStartActivity` | The first start's two steps |
 | `Dictionaries`, `DictionariesActivity` | Whether Yomitori's dictionaries are used or Kikitori's own ([dictionaries.md](dictionaries.md)) |
 | `Updates` | The dialog when they don't, and the ways to a newer version of either |
