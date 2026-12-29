@@ -31,16 +31,17 @@ internal object GetReady {
      * [most] previews of words that are probably new, the most helpful first, still without a meaning. In
      * [automatic] captions, of words that sound the same only the rarest: the commoner is likely misheard for it (発行 for 発酵)
      */
-    fun words(found: LineWords, cues: List<Cue>, most: Int, automatic: Boolean = false): List<Preview> {
+    fun words(found: LineWords, cues: List<Cue>, most: Int, automatic: Boolean = false, language: String = "ja"): List<Preview> {
+        val length = goodLength(language)
         val byWord = found.all.filter { it.line in cues.indices }.groupBy { it.word to it.reading }
-        val new = byWord.filterValues { places -> isNew(places, cues, found.anki) }.let { new ->
+        val new = byWord.filterValues { places -> isNew(places, cues, found.anki, levels(language) === LEVELS) }.let { new ->
             if (automatic) new.values.groupBy { it.first().reading }.values.map { same -> same.maxBy(::rank) }.associateBy { it.first().word to it.first().reading } else new
         }
         val newIn = new.values.flatten().groupingBy { it.line }.eachCount()
         val shown = HashSet<Int>()
         return new.values.sortedByDescending { worth(it, cues) }.take(most).map { places ->
             // The line that's easiest to follow: with few other new words, and neither a scrap nor a speech
-            val best = places.minBy { newIn.getValue(it.line) * OTHER_WORD + abs(cues[it.line].text.length - GOOD_LENGTH) + if (it.line in shown) SHOWN else 0 }
+            val best = places.minBy { newIn.getValue(it.line) * OTHER_WORD + abs(cues[it.line].text.length - length) * GOOD_LENGTH / length + if (it.line in shown) SHOWN else 0 }
             shown += best.line
             val said = cues[best.line].text.substring(best.start, best.end)
             // As it's written here: やっぱり isn't shown as 矢っ張り
@@ -50,7 +51,7 @@ internal object GetReady {
     }
 
     /** Whether someone who learns the language may not know it yet */
-    private fun isNew(places: List<LineWord>, cues: List<Cue>, anki: Boolean): Boolean {
+    private fun isNew(places: List<LineWord>, cues: List<Cue>, anki: Boolean, japanese: Boolean): Boolean {
         val word = places.first()
         val hiragana = inHiragana(places, cues)
         if (word.state > 0) return false // has cards that were studied
@@ -59,13 +60,16 @@ internal object GetReady {
         if (word.state < 0 && rank != null && rank <= if (hiragana) KNOWN_IN_HIRAGANA else if (anki) SURELY_KNOWN else PROBABLY_KNOWN) return false
         // １つ, 11時: numbers
         if (places.all { place -> cues[place.line].text.substring(place.start, place.end).any(Char::isDigit) }) return false
+        // In no list and said once: a name, or misheard
+        val met = rank != null || places.size > 1
+        // Two letters are a bit of a word or an abbreviation; one 字 or 말 is a word
+        if (!japanese) return met && (word.word.length > 2 || word.word[0] >= '\u1100')
         // Mostly English, and heard as that
         if (word.word.all { it in 'ァ'..'ヿ' }) return false
         // A few kana are as often a sound or a word split wrongly
         if (word.reading.length == 1 || word.word.all(::isKana) && word.word.length <= 2) return false
         if (hiragana && (places.size < 2 || word.reading[0] == 'っ')) return false
-        // In no list and said once: a name, or misheard
-        return rank != null || places.size > 1
+        return met
     }
 
     /** Said often in this video counts most, then how common it is anywhere. Words in hiragana are mostly met early, or are others split wrongly (それに比べると) */
@@ -73,13 +77,16 @@ internal object GetReady {
         return 1.5 * ln(places.size.toDouble()) - 0.5 * ln(rank(places) / 1000.0) - if (inHiragana(places, cues)) IN_HIRAGANA else 0.0
     }
 
-    /** The same for grammar: what learners meet after the basics (N5) and before what's only written (N1). What's said all the time is known soon anyway, so that counts little */
-    fun grammar(found: List<LineGrammar>, cues: List<Cue>, most: Int): List<Preview> = found.filter { it.line in cues.indices && it.level in 1..4 }
+    /**
+     * The same for grammar: what learners meet after the basics (N5, HSK 1) and before what's only written (N1).
+     * What's said all the time is known soon anyway, so that counts little. Other languages' has no levels.
+     */
+    fun grammar(found: List<LineGrammar>, cues: List<Cue>, most: Int, language: String = "ja"): List<Preview> = found.filter { it.line in cues.indices && it.level in levels(language) }
         .groupBy { it.id }.values
-        .sortedByDescending { places -> 0.3 * ln(minOf(places.size, 4).toDouble()) + LEVELS.getValue(places.first().level) }
+        .sortedByDescending { places -> 0.3 * ln(minOf(places.size, 4).toDouble()) + levels(language).getValue(places.first().level) }
         .take(most)
         .map { places ->
-            val best = places.minBy { abs(cues[it.line].text.length - GOOD_LENGTH) }
+            val best = places.minBy { abs(cues[it.line].text.length - goodLength(language)) }
             Preview(best.id, best.name, null, best.meaning, places.size, best.line, best.start, best.end)
         }
 
@@ -87,6 +94,20 @@ internal object GetReady {
 
     /** As it's written in the lines: the dictionary has こんにちは as 今日は */
     private fun inHiragana(places: List<LineWord>, cues: List<Cue>) = places.all { place -> cues[place.line].text.substring(place.start, place.end).all { it in 'ぁ'..'ゖ' || it == 'ー' } }
+
+    /** How many characters a line that's easy to follow has: about seven words */
+    private fun goodLength(language: String) = when (language.substringBefore('-').lowercase()) {
+        "ja" -> GOOD_LENGTH
+        "zh" -> 12
+        "ko" -> 20
+        else -> 40
+    }
+
+    private fun levels(language: String) = when (language.substringBefore('-').lowercase()) {
+        "ja" -> LEVELS
+        "zh" -> HSK
+        else -> NO_LEVELS
+    }
 
     private fun isKana(c: Char) = c in 'ぁ'..'ヿ'
 
@@ -101,4 +122,6 @@ internal object GetReady {
     private const val IN_HIRAGANA = 3.0
     private const val SHOWN = 1000
     private val LEVELS = mapOf(4 to 0.8, 3 to 1.0, 2 to 0.6, 1 to 0.0)
+    private val HSK = mapOf(2 to 0.7, 3 to 0.9, 4 to 1.0, 5 to 0.6, 6 to 0.2)
+    private val NO_LEVELS = mapOf(0 to 0.0)
 }

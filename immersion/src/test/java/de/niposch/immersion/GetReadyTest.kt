@@ -56,6 +56,22 @@ class GetReadyTest {
 
     @Test fun numbersAreLeftOut() = assertEquals(0, chosen(word(5, "１１時", reading = "じゅういちじ")).size)
 
+    @Test fun otherLanguagesHaveTheirOwnRules() {
+        val lines = listOf("Quiero que me ayudes con el equipaje, por favor.", "El equipaje.", "Lo sé.").mapIndexed { i, text -> Cue(i * 1000L, i * 1000L + 900, text) }
+        fun word(line: Int, said: String, rank: Int) = lines[line].text.indexOf(said).let { LineWord(line, it, it + said.length, said, said, rank, -1) }
+        val words = LineWords(listOf(word(0, "equipaje", 6000), word(1, "equipaje", 6000), word(2, "Lo", 9000), word(0, "favor", 300)), anki = false)
+        val chosen = GetReady.words(words, lines, 10, language = "es-419").single()
+        assertEquals("equipaje", chosen.key)
+        assertEquals(null, chosen.reading)
+        assertEquals(0, chosen.line)
+        // One character is a word in Chinese
+        assertEquals(1, GetReady.words(LineWords(listOf(LineWord(0, 0, 1, "驴", "lǘ", 9000, -1)), anki = false), lines, 10, language = "zh-Hans").size)
+        // HSK 1 is the easiest, not the hardest; elsewhere there are no levels
+        fun grammar(level: Int) = listOf(LineGrammar(0, 0, 2, "a", "a", "", level))
+        assertEquals(listOf(0, 1, 0), listOf(1, 4, 0).map { GetReady.grammar(grammar(it), lines, 5, "zh").size })
+        assertEquals(1, GetReady.grammar(grammar(0), lines, 5, "es").size)
+    }
+
     @Test fun grammarBetweenTheBasicsAndTheRare() {
         fun grammar(id: String, level: Int, line: Int) = LineGrammar(line, 0, 2, id, id, "", level)
         val found = listOf(grammar("n5", 5, 0), grammar("n5", 5, 1), grammar("n1", 1, 2), grammar("n4", 4, 3), grammar("none", 0, 3))

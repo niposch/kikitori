@@ -65,8 +65,9 @@ internal class Yomitori(val component: ComponentName, newest: Int?, oldest: Int?
     }
 
     /** [previews] with what they mean, without those it has no meaning for */
-    fun withMeanings(context: Context, previews: List<Preview>): List<Preview>? {
+    fun withMeanings(context: Context, previews: List<Preview>, language: String): List<Preview>? {
         val meanings = ask(context, "meanings", null, Bundle().apply {
+            putString("LANGUAGE", language.substringBefore('-').lowercase())
             putStringArray("WORDS", previews.map { it.key }.toTypedArray())
             putStringArray("READINGS", previews.map { it.reading ?: it.title }.toTypedArray())
         })?.getStringArray("MEANINGS")?.takeIf { it.size == previews.size } ?: return null

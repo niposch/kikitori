@@ -4,3 +4,7 @@
 [submodule "MediaServiceCore"]
 	path = MediaServiceCore
 	url = https://github.com/aleixrodriala/MediaServiceCore
+[submodule "yomitori"]
+	path = yomitori
+	url = https://github.com/niposch/yomitori
+	branch = master
