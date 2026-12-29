@@ -14,6 +14,8 @@ import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.TextView
 import android.widget.Toast
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import de.niposch.yomitori.MainActivity
 import de.niposch.yomitori.Protocol
 import de.niposch.yomitori.downloads.Downloads
@@ -55,10 +57,13 @@ internal object Dictionaries {
         thread(name = "dictionaries") {
             val now = notice(app)
             val settings = Settings(app)
-            val before = settings.noticed
-            if (now.name != before) {
-                settings.noticed = now.name
-                main.post { if (!activity.isFinishing && !activity.isDestroyed) tell(activity, now) }
+            if (now.name != settings.noticed) main.post {
+                // It counts as said only if it was seen: a video may have been opened in the meantime
+                val inFront = (activity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) ?: !activity.isFinishing
+                if (inFront && now.name != settings.noticed) {
+                    settings.noticed = now.name
+                    tell(activity, now)
+                }
             }
             if (!mirroring && Yomitori.own(app) != null && Sharing.chosen(app) != false && Yomitori.installed(app) != null && Sharing.mirrorDue(app)) {
                 mirroring = true // once, if it doesn't answer
@@ -80,6 +85,10 @@ internal object Dictionaries {
                 .showRounded(activity)
         }
     }
+
+    /** Whether a word in [language] has nowhere to go, though Kikitori could have a dictionary for it: before another app gets it, the user is asked */
+    fun missing(context: Context, language: String) =
+        language.substringBefore('-') in Yomitori.NEWEST_KNOWS && !Settings(context).otherApp && Yomitori.own(context) != null && Yomitori.inUse(context) == null
 
     /** Whether Yomitori was shared and is gone, so that Kikitori has its settings, and knows which dictionaries it had */
     fun remembers(context: Context) = Yomitori.own(context) != null && Sharing.wanted(context).isNotEmpty() && Yomitori.installed(context) == null && !Yomitori.ownSetUp(context)

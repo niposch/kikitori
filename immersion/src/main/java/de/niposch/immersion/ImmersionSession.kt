@@ -725,6 +725,16 @@ internal class ImmersionSession(
             UpdateDialog.show(activity, yomitori, ::playOn)
             return
         }
+        if (yomitori == null && Dictionaries.missing(activity, track.language)) {
+            lookedUpWhilePlaying = player.playWhenReady
+            player.pause()
+            UpdateDialog.show(activity, null, ::playOn, track.language, onOther = {
+                Settings(activity).otherApp = true
+                playOn() // so that it also plays on after the lookup
+                lookUp(index, character, view)
+            }.takeIf { Lookup.hasOtherApp(activity) })
+            return
+        }
         val range = selected?.takeIf { index in it } ?: index..index
         val cues = track.cues.subList(range.first, range.last + 1)
         // Joined as one text; where the characters are is known only for the line tapped alone

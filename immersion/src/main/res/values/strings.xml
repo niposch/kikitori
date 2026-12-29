@@ -87,8 +87,9 @@
     <string name="dictionaries_title">Dictionaries and Anki</string>
     <string name="dictionaries_text">Tapped words are looked up, and cards made, with the one that\'s ticked.</string>
     <string name="dictionaries_none_text">Nothing looks words up yet. Pick one of the two.</string>
-    <string name="dictionaries_choose">Where are your dictionaries?</string>
+    <string name="dictionaries_choose">Where should your dictionaries be?</string>
     <string name="dictionaries_choose_text">Kikitori can download dictionaries and make Anki cards by itself. Or get Yomitori, its sister app, which also looks up words in other apps: the two then share everything.</string>
+    <string name="dictionaries_other_app">Another app</string>
     <string name="dictionaries_here">Set up in Kikitori</string>
     <string name="dictionaries_none">Not set up yet</string>
     <string name="dictionaries_shared">Shared with Yomitori</string>

@@ -26,6 +26,8 @@ class Settings(context: Context) {
     var started by flag("started", false)
     /** What the home screen last had to say about the dictionaries ([Dictionaries.Notice]) */
     internal var noticed by text("noticed") { "NOTHING" }
+    /** Words go to another dictionary app, picked when there was neither Yomitori nor a dictionary here */
+    var otherApp by flag("other_app", false)
     /** Whether the language learned was picked, rather than taken for granted */
     val learningPicked get() = prefs.contains("learning")
     var autoPause by flag("auto_pause", false)
