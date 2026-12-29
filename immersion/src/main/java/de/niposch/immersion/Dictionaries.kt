@@ -136,6 +136,8 @@ class DictionariesActivity : PageActivity() {
     private val yomitori get() = Yomitori.installed(this)
     private val languages get() = settings.learned.filter { it in Yomitori.NEWEST_KNOWS }
     private var asked = 0
+    /** What was tapped before it was known what the two have, which takes a moment if Yomitori has to be started */
+    private var waiting: ((Found) -> Unit)? = null
 
     private class Found(val theirs: HandOver.Offer?, val here: HandOver.Offer?, val coming: Boolean)
 
@@ -162,6 +164,7 @@ class DictionariesActivity : PageActivity() {
             runOnUiThread {
                 if (question != asked || isDestroyed) return@runOnUiThread
                 show(found)
+                waiting?.let { waiting = null; it(found) }
                 if (found.coming) page.postDelayed({ if (question == asked) look() }, AGAIN_MS)
             }
         }
@@ -176,11 +179,11 @@ class DictionariesActivity : PageActivity() {
         choice(
             R.string.dictionaries_shared, getString(if (installed == null) R.string.dictionaries_shared_missing else R.string.dictionaries_shared_text),
             found?.theirs?.takeIf { installed != null }?.let(::describe), on = inUse?.own == false,
-        ) { if (inUse?.own != false) share(found) }
+        ) { if (inUse?.own != false) once(found, ::share) }
         choice(
             R.string.dictionaries_separate, getString(if (own == null) R.string.dictionaries_separate_old else R.string.dictionaries_separate_text),
             found?.here?.takeIf { it.titles.isNotEmpty() || inUse?.own == true }?.let { if (found.coming) getString(R.string.dictionaries_downloading) else describe(it) }, on = inUse?.own == true,
-        ) { if (own != null && inUse?.own != true) separate(found) }
+        ) { if (own != null && inUse?.own != true) once(found, ::separate) }
         when (inUse?.own) {
             true -> {
                 val empty = found != null && !found.coming && found.here?.words != true
@@ -195,6 +198,8 @@ class DictionariesActivity : PageActivity() {
             null -> Unit
         }
     }
+
+    private fun once(found: Found?, then: (Found) -> Unit) = if (found == null) waiting = then else then(found)
 
     private fun describe(offer: HandOver.Offer): String {
         val dictionaries = if (offer.titles.isEmpty()) getString(R.string.dictionaries_empty)
@@ -235,9 +240,8 @@ class DictionariesActivity : PageActivity() {
     }
 
     /** Yomitori's from now on. If only Kikitori has any, Yomitori takes them over */
-    private fun share(found: Found?) {
+    private fun share(found: Found) {
         val yomitori = yomitori ?: return Updates.openYomitori(this, null)
-        if (found == null) return
         if (yomitori.fit != Yomitori.Fit.FITS) return UpdateDialog.show(this, yomitori, {})
         val here = found.here?.takeIf { it.titles.isNotEmpty() }
         // Yomitori could only take over half of them
@@ -272,8 +276,7 @@ class DictionariesActivity : PageActivity() {
     }
 
     /** Kikitori's own from now on: those it still has, a copy of Yomitori's, or others */
-    private fun separate(found: Found?) {
-        if (found == null) return
+    private fun separate(found: Found) {
         when {
             found.here?.words == true -> { Dictionaries.separate(this); look() }
             found.theirs?.words == true -> @Suppress("DEPRECATION") startActivityForResult(HandOverActivity.intent(this), COPY)
